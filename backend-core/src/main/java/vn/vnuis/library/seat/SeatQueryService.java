@@ -1,6 +1,7 @@
 package vn.vnuis.library.seat;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -55,9 +56,12 @@ public class SeatQueryService {
     public Optional<ZoneView> zone(String zoneCode) {
         return catalog.zone(zoneCode).map(z -> {
             List<String> codes = catalog.inZone(z.code()).stream().map(SeatInfo::seatCode).toList();
-            Map<SeatStatus, Long> counts = store.findAll(codes).values().stream()
+            Collection<SeatState> states = store.findAll(codes).values();
+            Map<SeatStatus, Long> counts = states.stream()
                     .collect(Collectors.groupingBy(SeatState::status, Collectors.counting()));
-            int reserved = counts.getOrDefault(SeatStatus.RESERVED, 0L).intValue();
+            // A seat on offer to the waitlist cannot be booked by others, so it counts as reserved.
+            int offered = (int) states.stream().filter(s -> s.offeredUntil() != null).count();
+            int reserved = counts.getOrDefault(SeatStatus.RESERVED, 0L).intValue() + offered;
             int occupied = counts.getOrDefault(SeatStatus.OCCUPIED, 0L).intValue();
             int away = counts.getOrDefault(SeatStatus.AWAY, 0L).intValue();
             int total = codes.size();
@@ -80,6 +84,9 @@ public class SeatQueryService {
 
         List<SeatRecommendation> ranked = new ArrayList<>();
         for (SeatView s : available) {
+            if (s.offeredUntil() != null) {
+                continue;
+            }
             // Hard filters: explicit "true" requirements must be met.
             if (Boolean.TRUE.equals(power) && !s.hasPowerOutlet()) {
                 continue;

@@ -20,6 +20,7 @@ import vn.vnuis.library.seat.SeatTimerService;
  *   <li>{@code timer:seat:away:{seat}} - 30-min away release</li>
  *   <li>{@code timer:seat:walkin:{seat}} - walk-in confirmation</li>
  *   <li>{@code timer:seat:awaypending:{seat}} - OCCUPIED -> AWAY</li>
+ *   <li>{@code timer:waitlist:offer:{id}} - unanswered waitlist offer</li>
  * </ul>
  */
 @Component
@@ -49,6 +50,8 @@ public class SeatTimerExpirationListener extends KeyExpirationEventMessageListen
                 stateMachine.onAwayTimer(key.substring(SeatTimerService.SEAT_AWAY.length()));
             } else if (key.startsWith(SeatTimerService.SEAT_WALKIN)) {
                 stateMachine.onWalkinTimer(key.substring(SeatTimerService.SEAT_WALKIN.length()));
+            } else if (key.startsWith(SeatTimerService.WAITLIST_OFFER)) {
+                stateMachine.onWaitlistOfferExpired(UUID.fromString(key.substring(SeatTimerService.WAITLIST_OFFER.length())));
             }
         } catch (RuntimeException e) {
             // Reconciliation (no-show/away) or the next sensor heartbeat (walk-in/away-pending) retries.

@@ -38,6 +38,7 @@ import vn.vnuis.library.security.JwtService;
         "app.seat.walkin-grace-seconds=2",
         "app.seat.away-grace-seconds=1",
         "app.seat.reconcile-interval-ms=2000",
+        "app.waitlist.offer-ttl-seconds=3", // for every context: cached ones keep consuming the same Redis and MQTT
 })
 public abstract class AbstractIntegrationTest {
 
