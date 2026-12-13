@@ -7,7 +7,25 @@ export function mergeSeat(seatsByCode, incoming) {
   if (current?.updatedAt && incoming.updatedAt && new Date(incoming.updatedAt) < new Date(current.updatedAt)) {
     return seatsByCode
   }
-  return { ...seatsByCode, [incoming.seatCode]: { ...current, ...incoming } }
+  // Nulls are left out of the JSON, so a finished offer must be cleared explicitly.
+  return { ...seatsByCode, [incoming.seatCode]: { ...current, offeredUntil: undefined, ...incoming } }
+}
+
+/** Held for a waitlisted student: AVAILABLE, but nobody else can book it. */
+export function isOffered(seat) {
+  return seat.status === 'AVAILABLE' && Boolean(seat.offeredUntil)
+}
+
+/** "khu A, có ổ điện" for waitlist criteria. */
+export function describeCriteria({ zoneCode, quietZone, powerOutlet, seatType }) {
+  const parts = [
+    zoneCode && `khu ${zoneCode}`,
+    quietZone && 'khu yên tĩnh',
+    powerOutlet && 'có ổ điện',
+    seatType === 'GROUP_TABLE' && 'bàn nhóm',
+    seatType === 'SINGLE' && 'ghế đơn',
+  ].filter(Boolean)
+  return parts.length ? parts.join(', ') : 'ghế bất kỳ'
 }
 
 export function indexSeats(list) {
@@ -18,7 +36,7 @@ export function indexSeats(list) {
 
 /**
  * Zone counters derived from the live seats, same rules as backend-core's ZoneView:
- * occupancyRate = (OCCUPIED + AWAY) / total; RESERVED is counted separately.
+ * occupancyRate = (OCCUPIED + AWAY) / total; RESERVED is counted separately and includes seats on offer.
  */
 export function summariseZones(zones, seatsByCode) {
   const seats = Object.values(seatsByCode)
@@ -26,7 +44,7 @@ export function summariseZones(zones, seatsByCode) {
     const inZone = seats.filter((s) => s.zoneCode === zone.code)
     const count = (status) => inZone.filter((s) => s.status === status).length
     const total = inZone.length || zone.totalSeats || 0
-    const reserved = count('RESERVED')
+    const reserved = count('RESERVED') + inZone.filter(isOffered).length
     const occupied = count('OCCUPIED')
     const away = count('AWAY')
     return {
@@ -57,6 +75,6 @@ export function filterSeats(seats, { quiet, power, type, onlyAvailable } = {}) {
       (!quiet || s.quietZone) &&
       (!power || s.hasPowerOutlet) &&
       (!type || s.seatType === type) &&
-      (!onlyAvailable || s.status === 'AVAILABLE'),
+      (!onlyAvailable || (s.status === 'AVAILABLE' && !isOffered(s))),
   )
 }

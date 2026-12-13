@@ -110,6 +110,16 @@ Cửa sổ 1 (laptop có webcam, mở bằng `http://127.0.0.1:5173` để trìn
 - Mở thêm một cửa sổ ẩn danh với `SV002`. Hai sinh viên cùng bấm đặt một ghế trống: chỉ một người thành công, người kia nhận `SEAT_NOT_AVAILABLE`. Khoá phân tán Redisson tuần tự hoá mọi thao tác trên cùng một ghế.
 - Một sinh viên đang có đặt chỗ mà đặt thêm ghế khác thì bị chặn (`USER_HAS_ACTIVE_RESERVATION`).
 
+### Bước 7b — Hàng chờ thông minh (3 phút)
+1. Trên `/admin/devices` (chế độ **Thủ công**) bấm **Ngồi** cho mọi ghế khu A trừ `A-05` (chuẩn bị trước buổi demo, hoặc dùng lệnh `sit`).
+2. `SV001` đặt `A-05` rồi **không** check-in. Khu A hết chỗ.
+3. `SV002` chọn khu A trên sơ đồ → thẻ **Hết ghế phù hợp** → **Vào hàng chờ**. Thẻ hiện vị trí trong hàng.
+4. Sau 60 s `SV001` bị tính no-show. Ngay lúc đó `SV002` nhận thông báo **Đến lượt bạn**, ghế `A-05` hiện ⏳ **Đang mời hàng chờ** và đếm ngược 45 s.
+5. Người khác bấm vào `A-05` không đặt được. `SV002` bấm **Nhận ghế A-05** → xác thực khuôn mặt → có ghế.
+- **Điểm nhấn:** ghế được mời ngay trong khoá của thao tác giải phóng nên không ai chen ngang được. Bỏ lỡ lời mời không bị trừ điểm, nhưng lần thứ hai sẽ rời hàng.
+
+> Mở Docker Desktop trước buổi demo ít nhất 5 phút: đồng hồ của máy ảo Docker có thể bị chỉnh lại lúc mới khởi động, làm các bộ đếm chạy lệch ở lượt đầu.
+
 ### Bước 8 — Giờ cao điểm và dashboard admin (2 phút)
 - `/admin/devices` → **Kịch bản: Giờ cao điểm**. Khoảng 70% ghế trống có người ngồi, sơ đồ đầy dần theo thời gian thực.
 - `/admin`: các ô KPI, phân bổ theo khu, heatmap ngày × giờ, luồng sự kiện trực tiếp.

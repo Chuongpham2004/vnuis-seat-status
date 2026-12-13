@@ -1,4 +1,4 @@
-import { SEAT_STATUS, SEAT_STATUS_ORDER } from '../lib/seatStatus'
+import { OFFERED_META, SEAT_STATUS, SEAT_STATUS_ORDER } from '../lib/seatStatus'
 
 export default function StatusLegend({ counts, showMine = true }) {
   return (
@@ -12,6 +12,13 @@ export default function StatusLegend({ counts, showMine = true }) {
           </span>
         </li>
       ))}
+      <li className="flex items-center gap-1.5">
+        <span className={'swatch ' + OFFERED_META.className} />
+        <span className="secondary">
+          {OFFERED_META.icon} {OFFERED_META.label}
+          {counts && <span className="font-semibold text-[var(--ink-primary)]"> {counts.OFFERED ?? 0}</span>}
+        </span>
+      </li>
       <li className="flex items-center gap-1.5">
         <span className="swatch swatch-offline" />
         <span className="secondary">Cảm biến mất kết nối</span>
