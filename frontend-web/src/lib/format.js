@@ -1,13 +1,20 @@
+import { getLocale, t } from './i18n'
+
 const TZ = 'Asia/Ho_Chi_Minh'
 
-const timeFmt = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: TZ })
-const dateTimeFmt = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: TZ,
-})
+/** One Intl formatter per display language, created on first use. */
+function localised(options) {
+  const byLocale = {}
+  return (iso) => {
+    const locale = getLocale()
+    byLocale[locale] ??= new Intl.DateTimeFormat(locale, { ...options, timeZone: TZ })
+    return byLocale[locale].format(new Date(iso))
+  }
+}
+
+const timeFmt = localised({ hour: '2-digit', minute: '2-digit' })
+const dateTimeFmt = localised({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const weekdayFmt = localised({ weekday: 'short', day: '2-digit', month: '2-digit' })
 // Locale-independent parts for computing (not displaying) local hour and date.
 const partsFmt = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -23,18 +30,17 @@ function localParts(iso) {
   for (const p of partsFmt.formatToParts(new Date(iso))) out[p.type] = p.value
   return out
 }
-const weekdayFmt = new Intl.DateTimeFormat('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: TZ })
 
 export function formatTime(iso) {
-  return iso ? timeFmt.format(new Date(iso)) : '—'
+  return iso ? timeFmt(iso) : '—'
 }
 
 export function formatDateTime(iso) {
-  return iso ? dateTimeFmt.format(new Date(iso)) : '—'
+  return iso ? dateTimeFmt(iso) : '—'
 }
 
 export function formatDay(iso) {
-  return iso ? weekdayFmt.format(new Date(iso)) : '—'
+  return iso ? weekdayFmt(iso) : '—'
 }
 
 /** Hour of day (0-23) in the library's time zone. */
@@ -69,6 +75,6 @@ export function formatDuration(fromIso, toIso) {
   if (!fromIso) return '—'
   const ms = (toIso ? new Date(toIso) : new Date()) - new Date(fromIso)
   const minutes = Math.max(0, Math.round(ms / 60000))
-  if (minutes < 60) return `${minutes} phút`
-  return `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
+  if (minutes < 60) return t(`${minutes} phút`, `${minutes} min`)
+  return t(`${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`, `${Math.floor(minutes / 60)} h ${minutes % 60} min`)
 }

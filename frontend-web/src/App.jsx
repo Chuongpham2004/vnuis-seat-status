@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
+import { useLang } from './lib/i18n'
 import AdminAi from './pages/admin/AdminAi'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminDevices from './pages/admin/AdminDevices'
@@ -15,8 +16,10 @@ import MyReservationsPage from './pages/MyReservationsPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 export default function App() {
+  const lang = useLang()
   return (
-    <Routes>
+    // the key remounts the pages so every text is rendered in the new language
+    <Routes key={lang}>
       <Route element={<Layout />}>
         <Route index element={<MapPage />} />
         <Route path="login" element={<LoginPage />} />

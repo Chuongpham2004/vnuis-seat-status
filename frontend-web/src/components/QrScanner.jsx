@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../lib/i18n'
 
 /**
  * Camera QR scanner using the browser's BarcodeDetector (Chrome / Edge / Android).
@@ -45,7 +46,7 @@ export default function QrScanner({ onResult, onClose }) {
         }
         tick()
       } catch {
-        setError('Không mở được camera. Hãy cho phép quyền camera hoặc nhập mã thủ công.')
+        setError(t('Không mở được camera. Hãy cho phép quyền camera hoặc nhập mã thủ công.', 'Cannot open the camera. Allow camera access or type the code.'))
       }
     }
     start()
@@ -64,7 +65,7 @@ export default function QrScanner({ onResult, onClose }) {
         <video ref={videoRef} className="w-full max-w-sm rounded-lg bg-black aspect-square object-cover" muted playsInline />
       )}
       <button className="btn btn-sm" onClick={onClose}>
-        Đóng camera
+        {t('Đóng camera', 'Close camera')}
       </button>
     </div>
   )

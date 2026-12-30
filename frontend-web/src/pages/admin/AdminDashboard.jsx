@@ -6,8 +6,10 @@ import { useLiveSeats } from '../../hooks/useLiveSeats'
 import { api } from '../../lib/api'
 import { errorMessage } from '../../lib/errors'
 import { formatPercent, formatTime } from '../../lib/format'
+import { zoneName } from '../../lib/seatStatus'
 import { heatmapRows } from '../../lib/stats'
 import { useSubscription } from '../../realtime/RealtimeContext'
+import { t } from '../../lib/i18n'
 
 function StatTile({ label, value, note }) {
   return (
@@ -60,13 +62,13 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Tổng quan thư viện</h1>
+      <h1 className="text-2xl font-bold">{t('Tổng quan thư viện', 'Library overview')}</h1>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="Chỗ trống" value={`${counts.AVAILABLE || 0}/${seats.length}`} />
-        <StatTile label="Tỷ lệ đang sử dụng" value={formatPercent(seats.length ? inUse / seats.length : 0)} note={`${inUse} chỗ có người hoặc tạm vắng`} />
-        <StatTile label="Đang chờ check-in" value={counts.RESERVED || 0} />
-        <StatTile label="Cảm biến offline" value={offline} note={offline ? 'Ghế có cảm biến offline được coi là trống' : 'Tất cả cảm biến hoạt động'} />
+        <StatTile label={t('Chỗ trống', 'Free seats')} value={`${counts.AVAILABLE || 0}/${seats.length}`} />
+        <StatTile label={t('Tỷ lệ đang sử dụng', 'Current occupancy')} value={formatPercent(seats.length ? inUse / seats.length : 0)} note={t(`${inUse} chỗ có người hoặc tạm vắng`, `${inUse} occupied or away`)} />
+        <StatTile label={t('Đang chờ check-in', 'Awaiting check-in')} value={counts.RESERVED || 0} />
+        <StatTile label={t('Cảm biến offline', 'Sensors offline')} value={offline} note={offline ? t('Ghế có cảm biến offline được coi là trống', 'Seats with an offline sensor count as free') : t('Tất cả cảm biến hoạt động', 'All sensors are working')} />
       </div>
 
       <StatusLegend counts={counts} showMine={false} />
@@ -74,10 +76,10 @@ export default function AdminDashboard() {
       <div className="grid md:grid-cols-3 gap-3">
         {zones.map((z) => (
           <div key={z.code} className="card p-4 space-y-2">
-            <p className="font-semibold">{z.name}</p>
+            <p className="font-semibold">{zoneName(z)}</p>
             <ZoneBar zone={z} height={12} />
             <p className="text-sm secondary">
-              {z.available} trống, {z.reserved} đã đặt, {z.occupied} có người, {z.away} tạm vắng
+              {z.available} {t('trống,', 'free,')} {z.reserved} {t('đã đặt,', 'reserved,')} {z.occupied} {t('có người,', 'occupied,')} {z.away} {t('tạm vắng', 'away')}
             </p>
           </div>
         ))}
@@ -86,17 +88,17 @@ export default function AdminDashboard() {
       <div className="grid lg:grid-cols-[1fr_320px] gap-4 items-start">
         <section className="card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Mật độ theo giờ (trung bình mỗi giờ)</h2>
+            <h2 className="font-semibold">{t('Mật độ theo giờ (trung bình mỗi giờ)', 'Occupancy by hour (hourly average)')}</h2>
             <div className="flex gap-2">
               <select className="input w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                <option value={7}>7 ngày qua</option>
-                <option value={14}>14 ngày qua</option>
-                <option value={30}>30 ngày qua</option>
+                <option value={7}>{t('7 ngày qua', 'Last 7 days')}</option>
+                <option value={14}>{t('14 ngày qua', 'Last 14 days')}</option>
+                <option value={30}>{t('30 ngày qua', 'Last 30 days')}</option>
               </select>
               <select className="input w-auto" value={heatZone} onChange={(e) => setHeatZone(e.target.value)}>
                 {zones.map((z) => (
                   <option key={z.code} value={z.code}>
-                    Khu {z.code}
+                    {t('Khu', 'Zone')} {z.code}
                   </option>
                 ))}
               </select>
@@ -106,18 +108,17 @@ export default function AdminDashboard() {
             <p className="text-sm text-[var(--critical)]">{statsError}</p>
           ) : rows.length === 0 ? (
             <p className="text-sm secondary">
-              Chưa có dữ liệu thống kê. backend-core ghi lại mật độ mỗi giờ khi hệ thống chạy (hoặc dùng dữ liệu tổng hợp ở
-              trang Mô hình AI).
+              {t('Chưa có dữ liệu thống kê. backend-core ghi lại mật độ mỗi giờ khi hệ thống chạy (hoặc dùng dữ liệu tổng hợp ở trang Mô hình AI).', 'No statistics yet. backend-core records occupancy every hour while the system runs (or use synthetic data on the Model page).')}
             </p>
           ) : (
-            <Heatmap rows={rows} ariaLabel={`Mật độ khu ${heatZone} theo ngày và giờ`} />
+            <Heatmap rows={rows} ariaLabel={t(`Mật độ khu ${heatZone} theo ngày và giờ`, `Occupancy of zone ${heatZone} by day and hour`)} />
           )}
         </section>
 
         <section className="card p-4">
-          <h2 className="font-semibold mb-2">Hoạt động trực tiếp</h2>
+          <h2 className="font-semibold mb-2">{t('Hoạt động trực tiếp', 'Live activity')}</h2>
           {events.length === 0 ? (
-            <p className="text-sm secondary">Đang chờ sự kiện từ cảm biến…</p>
+            <p className="text-sm secondary">{t('Đang chờ sự kiện từ cảm biến…', 'Waiting for sensor events…')}</p>
           ) : (
             <ul className="text-sm space-y-1 max-h-96 overflow-y-auto">
               {events.map((e, i) => (

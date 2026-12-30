@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useLang } from '../lib/i18n'
 
 const ToastContext = createContext(null)
 let seq = 0
 
 export function ToastProvider({ children }) {
+  const lang = useLang() // this provider is not remounted on a language change
   const [toasts, setToasts] = useState([])
 
   const dismiss = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), [])
@@ -31,7 +33,7 @@ export function ToastProvider({ children }) {
               {t.title && <p className="font-semibold">{t.title}</p>}
               {t.message && <p className="text-sm text-[var(--ink-secondary)]">{t.message}</p>}
             </div>
-            <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Đóng">
+            <button className="toast-close" onClick={() => dismiss(t.id)} aria-label={lang === 'en' ? 'Close' : 'Đóng'}>
               ×
             </button>
           </div>

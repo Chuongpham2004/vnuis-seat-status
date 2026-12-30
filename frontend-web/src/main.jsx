@@ -11,7 +11,10 @@ import { AuthProvider } from './auth/AuthContext'
 import NotificationListener from './components/NotificationListener'
 import { ToastProvider } from './components/Toasts'
 import './index.css'
+import { applyDocumentLang } from './lib/i18n'
 import { RealtimeProvider } from './realtime/RealtimeContext'
+
+applyDocumentLang()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

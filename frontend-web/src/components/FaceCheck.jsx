@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import FaceCapture from './FaceCapture'
+import { t } from '../lib/i18n'
 
 /**
  * One full face check: challenge -> camera -> enrol or verify.
@@ -45,7 +46,7 @@ export default function FaceCheck({ mode = 'verify', consent = true, onSuccess, 
     <div className="space-y-3">
       {phase === 'checking' && (
         <p className="text-sm secondary" role="status">
-          {challenge ? 'Đang nhận dạng khuôn mặt…' : 'Đang chuẩn bị…'}
+          {challenge ? t('Đang nhận dạng khuôn mặt…', 'Recognising your face…') : t('Đang chuẩn bị…', 'Preparing…')}
         </p>
       )}
       {error && (
@@ -55,12 +56,12 @@ export default function FaceCheck({ mode = 'verify', consent = true, onSuccess, 
       )}
       {(phase === 'idle' || phase === 'error') && (
         <button className="btn btn-primary w-full" onClick={start} disabled={!consent}>
-          {phase === 'error' ? 'Thử lại' : mode === 'enroll' ? 'Mở camera để đăng ký' : 'Mở camera để xác thực'}
+          {phase === 'error' ? t('Thử lại', 'Try again') : mode === 'enroll' ? t('Mở camera để đăng ký', 'Open camera to enrol') : t('Mở camera để xác thực', 'Open camera to verify')}
         </button>
       )}
       {onCancel && phase !== 'checking' && (
         <button className="btn btn-sm w-full" onClick={onCancel}>
-          Huỷ
+          {t('Huỷ', 'Cancel')}
         </button>
       )}
     </div>

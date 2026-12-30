@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../../lib/i18n'
 
 // Sequential blue ramp (one hue, light -> dark) from the reference palette.
 const RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b']
@@ -42,7 +43,7 @@ export default function Heatmap({ rows, hours = [...Array(24).keys()], ariaLabel
                 <th className="text-xs font-normal secondary text-right pr-2 whitespace-nowrap">{row.label}</th>
                 {hours.map((h) => {
                   const v = row.cells[h]
-                  const label = `${row.label}, ${h}h: ${v == null ? 'không có dữ liệu' : Math.round(v * 100) + '%'}`
+                  const label = `${row.label}, ${h}h: ${v == null ? t('không có dữ liệu', 'no data') : Math.round(v * 100) + '%'}`
                   return (
                     <td
                       key={h}

@@ -6,6 +6,7 @@ import { errorMessage } from '../lib/errors'
 import { formatCountdown, formatTime } from '../lib/format'
 import { describeCriteria, isOffered } from '../lib/seats'
 import { useToast } from './Toasts'
+import { t } from '../lib/i18n'
 
 /** The student's place in the queue, or the seat being held for them. */
 export function WaitlistEntryCard({ entry, onChange, onBooked }) {
@@ -25,7 +26,7 @@ export function WaitlistEntryCard({ entry, onChange, onBooked }) {
 
   const booking = useFaceBooking({
     onBooked: (r) => {
-      push({ title: `Đã giữ ghế ${r.seatCode}`, message: 'Hãy đến check-in trước khi hết giờ.', tone: 'good' })
+      push({ title: t(`Đã giữ ghế ${r.seatCode}`, `Booked seat ${r.seatCode}`), message: t('Hãy đến check-in trước khi hết giờ.', 'Please check in before the time runs out.'), tone: 'good' })
       onBooked?.(r)
     },
     onError: (e) => {
@@ -48,17 +49,17 @@ export function WaitlistEntryCard({ entry, onChange, onBooked }) {
   }
 
   return (
-    <section className="card p-5 space-y-3 border-l-4" style={{ borderLeftColor: 'var(--brass)' }} aria-label="Hàng chờ">
+    <section className="card p-5 space-y-3 border-l-4" style={{ borderLeftColor: 'var(--brass)' }} aria-label={t('Hàng chờ', 'Waitlist')}>
       {offered ? (
         <>
           <div>
-            <p className="text-sm secondary">Đến lượt bạn! Ghế đang được giữ riêng</p>
+            <p className="text-sm secondary">{t('Đến lượt bạn! Ghế đang được giữ riêng', 'Your turn! This seat is being held for you')}</p>
             <p className="text-4xl font-extrabold tracking-tight mt-1">{entry.offeredSeatCode}</p>
           </div>
           <div className="rounded-[var(--radius-md)] p-4 bg-[var(--surface-2)]">
-            <p className="text-sm secondary">Còn lại để nhận ghế</p>
+            <p className="text-sm secondary">{t('Còn lại để nhận ghế', 'Time left to take the seat')}</p>
             <p className="text-4xl font-extrabold tabular-nums tracking-tight">{formatCountdown(secondsLeft)}</p>
-            <p className="text-xs secondary mt-1">Hết giờ, ghế sẽ chuyển cho người kế tiếp. Bạn không bị trừ điểm.</p>
+            <p className="text-xs secondary mt-1">{t('Hết giờ, ghế sẽ chuyển cho người kế tiếp. Bạn không bị trừ điểm.', 'After that, the seat goes to the next person. You lose no points.')}</p>
           </div>
           <button
             className="btn btn-primary w-full"
@@ -68,22 +69,21 @@ export function WaitlistEntryCard({ entry, onChange, onBooked }) {
               booking.start(entry.offeredSeatCode, 'APP_MAP')
             }}
           >
-            {booking.busy ? 'Đang đặt…' : `Nhận ghế ${entry.offeredSeatCode}`}
+            {booking.busy ? t('Đang đặt…', 'Booking…') : t(`Nhận ghế ${entry.offeredSeatCode}`, `Take seat ${entry.offeredSeatCode}`)}
           </button>
         </>
       ) : (
         <div>
-          <p className="text-sm secondary">Vị trí trong hàng chờ</p>
+          <p className="text-sm secondary">{t('Vị trí trong hàng chờ', 'Your place in the waitlist')}</p>
           <p className="text-4xl font-extrabold tracking-tight mt-1">
             {entry.position}
             <span className="text-base secondary font-normal"> / {entry.waitingTotal}</span>
           </p>
           <p className="text-sm secondary mt-1">
-            Đang chờ {describeCriteria(entry)}, từ {formatTime(entry.joinedAt)}. Khi có ghế, bạn sẽ nhận được thông báo
-            ngay trên trang này.
+            {t('Đang chờ', 'Waiting for')} {describeCriteria(entry)}{t(', từ', ', since')} {formatTime(entry.joinedAt)}{t('. Khi có ghế, bạn sẽ nhận được thông báo ngay trên trang này.', '. When a seat is ready, you will be notified on this page.')}
           </p>
           {entry.missedOffers > 0 && (
-            <p className="text-sm mt-1">Bạn đã bỏ lỡ một lời mời. Bỏ lỡ thêm lần nữa sẽ rời hàng chờ.</p>
+            <p className="text-sm mt-1">{t('Bạn đã bỏ lỡ một lời mời. Bỏ lỡ thêm lần nữa sẽ rời hàng chờ.', 'You missed one offer. If you miss another, you will leave the waitlist.')}</p>
           )}
         </div>
       )}
@@ -93,7 +93,7 @@ export function WaitlistEntryCard({ entry, onChange, onBooked }) {
         </p>
       )}
       <button className="btn btn-sm" onClick={leave} disabled={busy || booking.busy}>
-        {offered ? 'Nhường ghế và rời hàng chờ' : 'Rời hàng chờ'}
+        {offered ? t('Nhường ghế và rời hàng chờ', 'Give up the seat and leave') : t('Rời hàng chờ', 'Leave the waitlist')}
       </button>
       {booking.modal}
     </section>
@@ -126,10 +126,10 @@ export function JoinWaitlist({ criteria, seats, onJoined }) {
   }
 
   return (
-    <section className="card p-4 space-y-3" aria-label="Vào hàng chờ">
-      <h2 className="font-semibold">Hết ghế phù hợp</h2>
+    <section className="card p-4 space-y-3" aria-label={t('Vào hàng chờ', 'Join the waitlist')}>
+      <h2 className="font-semibold">{t('Hết ghế phù hợp', 'No suitable seat left')}</h2>
       <p className="text-sm secondary">
-        Vào hàng chờ {describeCriteria(criteria)}. Khi có người trả chỗ, ghế được giữ riêng cho bạn trong ít phút.
+        {t('Vào hàng chờ', 'Join the waitlist')} {describeCriteria(criteria)}{t('. Khi có người trả chỗ, ghế được giữ riêng cho bạn trong ít phút.', '. When someone leaves, the seat is held for you for a few minutes.')}
       </p>
       {error && (
         <p className="text-sm text-[var(--critical)]" role="alert">
@@ -137,7 +137,7 @@ export function JoinWaitlist({ criteria, seats, onJoined }) {
         </p>
       )}
       <button className="btn btn-primary w-full" onClick={join} disabled={busy}>
-        {busy ? 'Đang xử lý…' : 'Vào hàng chờ'}
+        {busy ? t('Đang xử lý…', 'Working…') : t('Vào hàng chờ', 'Join the waitlist')}
       </button>
     </section>
   )

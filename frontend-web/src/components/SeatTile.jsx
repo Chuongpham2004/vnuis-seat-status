@@ -1,4 +1,5 @@
 import { seatMeta } from '../lib/seatStatus'
+import { t } from '../lib/i18n'
 
 /**
  * One desk on the floor plan. The room already says which zone it is, so the desk shows
@@ -9,11 +10,11 @@ export default function SeatTile({ seat, selected, dimmed, mine, onSelect, since
   const meta = seatMeta(seat)
   const offline = !seat.deviceOnline
   const title = [
-    `Ghế ${seat.seatCode}: ${meta.label}`,
-    offline ? 'cảm biến mất kết nối' : null,
-    seat.hasPowerOutlet ? 'có ổ điện' : null,
-    seat.seatType === 'GROUP_TABLE' ? 'bàn nhóm' : null,
-    mine ? 'ghế của bạn' : null,
+    t(`Ghế ${seat.seatCode}: ${meta.label}`, `Seat ${seat.seatCode}: ${meta.label}`),
+    offline ? t('cảm biến mất kết nối', 'sensor offline') : null,
+    seat.hasPowerOutlet ? t('có ổ điện', 'power outlet') : null,
+    seat.seatType === 'GROUP_TABLE' ? t('bàn nhóm', 'group table') : null,
+    mine ? t('ghế của bạn', 'your seat') : null,
   ]
     .filter(Boolean)
     .join(', ')

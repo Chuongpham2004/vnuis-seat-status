@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
+import { getLang, t } from '../lib/i18n'
 
 const REASONS_VI = [
   [/^in preferred zone (\w+)/i, 'đúng khu $1 bạn chọn'],
@@ -11,6 +12,7 @@ const REASONS_VI = [
 ]
 
 function translateReason(reason) {
+  if (getLang() === 'en') return reason // backend-core already writes them in English
   for (const [re, vi] of REASONS_VI) if (re.test(reason)) return reason.replace(re, vi)
   return reason
 }
@@ -43,14 +45,14 @@ export default function Recommendations({ filters, zone, onPick }) {
   return (
     <section className="card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Gợi ý ghế phù hợp</h2>
+        <h2 className="font-semibold">{t('Gợi ý ghế phù hợp', 'Suggested seats')}</h2>
         <button className="btn btn-sm" onClick={load} disabled={busy}>
-          {busy ? 'Đang tìm…' : items ? 'Làm mới' : 'Gợi ý cho tôi'}
+          {busy ? t('Đang tìm…', 'Searching…') : items ? t('Làm mới', 'Refresh') : t('Gợi ý cho tôi', 'Suggest for me')}
         </button>
       </div>
-      <p className="text-xs muted">Dựa trên bộ lọc đang chọn, ưu tiên khu đang vắng.</p>
+      <p className="text-xs muted">{t('Dựa trên bộ lọc đang chọn, ưu tiên khu đang vắng.', 'Based on your filters, quieter zones first.')}</p>
       {error && <p className="text-sm text-[var(--critical)]">{error}</p>}
-      {items && items.length === 0 && <p className="text-sm secondary">Không còn ghế trống phù hợp.</p>}
+      {items && items.length === 0 && <p className="text-sm secondary">{t('Không còn ghế trống phù hợp.', 'No suitable free seat.')}</p>}
       {items && items.length > 0 && (
         <ol className="space-y-2">
           {items.map((r, i) => (
