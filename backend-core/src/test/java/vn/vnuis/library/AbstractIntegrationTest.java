@@ -157,7 +157,7 @@ public abstract class AbstractIntegrationTest {
         return UUID.fromString(json(response).get("id").asText());
     }
 
-    /** Publishes a debounced sensor reading exactly like the ESP32 / simulator does. */
+    /** Publishes a debounced sensor reading exactly like the simulator does. */
     protected void sensor(String seatCode, boolean present) {
         double distance = present ? 30.0 : 160.0;
         String zone = seatCode.substring(0, 1);

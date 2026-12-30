@@ -121,8 +121,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def manager(settings, factory, clock) -> SimulatorManager:
-    seats = [s for s in default_seats() if s.seat_code != "A-01"]
-    m = SimulatorManager(settings, seats, client_factory=factory, clock=clock, rng=random.Random(7))
+    m = SimulatorManager(settings, default_seats(), client_factory=factory, clock=clock, rng=random.Random(7))
     for seat in m.seats.values():
         seat.connect()
     return m

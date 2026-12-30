@@ -13,7 +13,6 @@ export default function SeatTile({ seat, selected, dimmed, mine, onSelect, since
     offline ? 'cảm biến mất kết nối' : null,
     seat.hasPowerOutlet ? 'có ổ điện' : null,
     seat.seatType === 'GROUP_TABLE' ? 'bàn nhóm' : null,
-    !seat.simulatedDevice ? 'cảm biến thật ESP32' : null,
     mine ? 'ghế của bạn' : null,
   ]
     .filter(Boolean)
@@ -41,7 +40,6 @@ export default function SeatTile({ seat, selected, dimmed, mine, onSelect, since
       {fresh && <span key={seat.updatedAt} className="seat-ping" aria-hidden />}
       <span className="seat-icons" aria-hidden>
         {seat.hasPowerOutlet && '⚡'}
-        {!seat.simulatedDevice && '📡'}
       </span>
       <span className="seat-num" aria-hidden>
         {number}

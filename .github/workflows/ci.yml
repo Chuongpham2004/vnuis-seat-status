@@ -73,36 +73,6 @@ jobs:
         working-directory: .
         run: docker build -t smart-library-frontend:ci ./frontend-web
 
-  iot-edge-ci:
-    name: iot-edge firmware (PlatformIO)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: iot-edge
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Cache PlatformIO toolchains
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.platformio
-            ~/.cache/pip
-          key: pio-${{ runner.os }}-${{ hashFiles('iot-edge/platformio.ini') }}
-
-      - run: pip install platformio
-
-      - name: Unit tests (moving average + debounce, on the host)
-        run: pio test -e native
-
-      - name: Firmware compiles for ESP32 DevKit V1
-        # No include/config.h in CI: the build falls back to config.example.h.
-        run: pio run -e esp32doit-devkit-v1
-
   python-ci:
     name: iot-simulator (Python 3.11)
     runs-on: ubuntu-latest

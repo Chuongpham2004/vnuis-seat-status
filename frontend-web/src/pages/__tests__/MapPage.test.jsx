@@ -21,7 +21,6 @@ const seat = (code, x, status, extra = {}) => ({
   status,
   physicalOccupied: status === 'OCCUPIED',
   deviceOnline: true,
-  simulatedDevice: code !== 'A-01',
   deviceId: code,
   updatedAt: '2026-11-05T08:00:00Z',
   ...extra,
@@ -57,7 +56,7 @@ describe('MapPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Ghế A-01/ }))
     const panel = screen.getByRole('region', { name: 'Chi tiết ghế A-01' })
-    expect(within(panel).getByText('ESP32 thật, đang hoạt động')).toBeInTheDocument()
+    expect(within(panel).getByText('Mô phỏng, đang hoạt động')).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Đăng nhập để đặt ghế' })).toBeInTheDocument()
   })
 

@@ -7,10 +7,9 @@ from simulator.manager import SimulatorManager, UnknownSeat
 from simulator.seats import default_seats
 
 
-def test_manages_59_seats_excluding_the_physical_a01(manager):
-    assert len(manager.seats) == 59
-    assert "A-01" not in manager.seats
-    assert {"A-02", "A-20", "B-01", "C-20"} <= set(manager.seats)
+def test_manages_all_60_seats(manager):
+    assert len(manager.seats) == 60
+    assert {"A-01", "A-20", "B-01", "C-20"} <= set(manager.seats)
 
 
 def test_heartbeats_every_interval(manager, factory, clock):
@@ -36,7 +35,7 @@ def test_manual_commands_pin_the_seat_and_ambient_leaves_it_alone(manager, facto
 def test_ambient_mode_moves_students_and_manual_mode_freezes(settings, factory, clock):
     settings.speed = 600.0  # 10 simulated minutes per real second
     settings.start_hour = 10.0  # a busy morning
-    manager = SimulatorManager(settings, [s for s in default_seats() if s.seat_code != "A-01"],
+    manager = SimulatorManager(settings, default_seats(),
                                client_factory=factory, clock=clock, rng=random.Random(3))
     for seat in manager.seats.values():
         seat.connect()
@@ -79,8 +78,6 @@ def test_scenarios(manager):
 
 def test_unknown_seat(manager):
     with pytest.raises(UnknownSeat):
-        manager.sit("A-01")  # the physical seat is not simulated
-    with pytest.raises(UnknownSeat):
         manager.sit("Z-99")
 
 
@@ -91,7 +88,7 @@ def test_text_commands_used_by_the_interactive_console(manager):
     assert '"connected": false' in execute("disconnect A-02", backend)
     assert '"connected": true' in execute("reconnect A-02", backend)
     assert '"mode": "manual"' in execute("mode manual", backend)
-    assert "not simulated" in execute("sit A-01", backend)
+    assert "not simulated" in execute("sit Z-99", backend)
     assert "usage" in execute("sit", backend)
     assert "commands:" in execute("help", backend)
     with pytest.raises(SystemExit):

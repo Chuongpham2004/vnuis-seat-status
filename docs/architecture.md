@@ -2,9 +2,8 @@
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Edge / IoT"]
-        ESP[ESP32 + HC-SR04<br/>debounce + moving avg]
-        SIM[iot-simulator<br/>50-100 virtual seats]
+    subgraph Edge["IoT (simulated)"]
+        SIM[iot-simulator<br/>60 virtual seat sensors]
     end
 
     subgraph Infra
@@ -22,7 +21,6 @@ flowchart LR
     FE[frontend-web<br/>React + STOMP]
     LLM[[Claude API]]
 
-    ESP -- telemetry / LWT --> MQ
     SIM -- telemetry / LWT --> MQ
     MQ -- subscribe --> BE
     BE <-- hash, TTL timers, Redisson lock --> RD

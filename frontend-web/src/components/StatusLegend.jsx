@@ -27,7 +27,6 @@ export default function StatusLegend({ counts, showMine = true }) {
       <li className="flex items-center gap-1.5 secondary">
         <span className="inline-block w-5 h-3 rounded-full border border-[var(--ink-secondary)]" /> bàn nhóm
       </li>
-      <li className="secondary">📡 cảm biến ESP32 thật</li>
       {showMine && <li className="secondary">★ ghế của bạn</li>}
     </ul>
   )

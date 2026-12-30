@@ -1,4 +1,4 @@
-"""One virtual seat node = one MQTT client, publishing exactly what the ESP32 firmware publishes."""
+"""One virtual seat node = one MQTT client, publishing what a real sensor node would (docs/mqtt-contract.md)."""
 
 from __future__ import annotations
 
@@ -98,7 +98,7 @@ class VirtualSeat:
             "deviceId": self.spec.device_id,
             "seatCode": self.spec.seat_code,
             "distanceCm": self.last_distance_cm,
-            "objectDetected": self.present,  # already "debounced", like the firmware output
+            "objectDetected": self.present,  # already "debounced"
             "rssi": self._rng.randint(-75, -45),
             "simulated": True,
             "fw": "sim-0.3.0",

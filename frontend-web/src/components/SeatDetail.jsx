@@ -114,7 +114,7 @@ export default function SeatDetail({ seat, activeReservation, invited = false, o
         <dd>{seat.hasPowerOutlet ? 'Có' : 'Không'}</dd>
         <dt className="secondary">Cảm biến</dt>
         <dd>
-          {seat.simulatedDevice ? 'Giả lập' : 'ESP32 thật'}, {seat.deviceOnline ? 'đang hoạt động' : 'mất kết nối'}
+          Mô phỏng, {seat.deviceOnline ? 'đang hoạt động' : 'mất kết nối'}
         </dd>
         {seat.lastDistanceCm != null && (
           <>
