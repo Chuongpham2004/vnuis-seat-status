@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useWidth } from './useWidth'
+import { t } from '../../lib/i18n'
 
 /**
  * Time-series line chart (0..1 rates shown as %).
@@ -16,7 +17,7 @@ export default function LineChart({ series, height = 280, formatX, yMax = 1, sho
   const innerH = height - margin.top - margin.bottom
 
   const xs = series[0]?.points.map((p) => p.t) || []
-  if (!xs.length) return <div ref={ref} className="muted text-sm py-8 text-center">Chưa có dữ liệu.</div>
+  if (!xs.length) return <div ref={ref} className="muted text-sm py-8 text-center">{t('Chưa có dữ liệu.', 'No data yet.')}</div>
 
   const t0 = xs[0].getTime()
   const t1 = xs[xs.length - 1].getTime()

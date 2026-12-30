@@ -1,4 +1,5 @@
 // Pure helpers for the live seat map (kept free of React so they are easy to test).
+import { t } from './i18n'
 
 /** Merge one /topic/seats message into the map, ignoring messages older than what we have. */
 export function mergeSeat(seatsByCode, incoming) {
@@ -19,13 +20,13 @@ export function isOffered(seat) {
 /** "khu A, có ổ điện" for waitlist criteria. */
 export function describeCriteria({ zoneCode, quietZone, powerOutlet, seatType }) {
   const parts = [
-    zoneCode && `khu ${zoneCode}`,
-    quietZone && 'khu yên tĩnh',
-    powerOutlet && 'có ổ điện',
-    seatType === 'GROUP_TABLE' && 'bàn nhóm',
-    seatType === 'SINGLE' && 'ghế đơn',
+    zoneCode && t(`khu ${zoneCode}`, `zone ${zoneCode}`),
+    quietZone && t('khu yên tĩnh', 'quiet zone'),
+    powerOutlet && t('có ổ điện', 'power outlet'),
+    seatType === 'GROUP_TABLE' && t('bàn nhóm', 'group table'),
+    seatType === 'SINGLE' && t('ghế đơn', 'single seat'),
   ].filter(Boolean)
-  return parts.length ? parts.join(', ') : 'ghế bất kỳ'
+  return parts.length ? parts.join(', ') : t('ghế bất kỳ', 'any seat')
 }
 
 export function indexSeats(list) {

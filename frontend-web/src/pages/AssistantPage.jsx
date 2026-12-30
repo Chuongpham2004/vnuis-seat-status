@@ -5,26 +5,30 @@ import { useFaceBooking } from '../hooks/useFaceBooking'
 import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { formatTime } from '../lib/format'
+import { t } from '../lib/i18n'
 
 const SESSION_KEY = 'library.chatSession'
 const EXAMPLES = [
-  'Tìm cho mình một chỗ yên tĩnh có ổ cắm',
-  'Khu B lúc 15h có đông không?',
-  'Mình cần bàn nhóm cho 4 người',
-  'Find me a quiet seat with a power outlet',
+  ['Tìm cho mình một chỗ yên tĩnh có ổ cắm', 'Find me a quiet seat with a power outlet'],
+  ['Khu B lúc 15h có đông không?', 'Is zone B busy at 15:00?'],
+  ['Mình cần bàn nhóm cho 4 người', 'I need a group table for 4 people'],
+  ['Find me a quiet seat with a power outlet', 'Tìm cho mình một chỗ yên tĩnh có ổ cắm'],
 ]
 
 const TOOL_LABELS = {
-  find_optimal_seats: 'Tìm ghế phù hợp',
-  get_occupancy_forecast: 'Dự báo mật độ',
-  reserve_seat: 'Đặt ghế',
+  get find_optimal_seats() { return t('Tìm ghế phù hợp', 'Find suitable seats') },
+  get get_occupancy_forecast() { return t('Dự báo mật độ', 'Occupancy forecast') },
+  get reserve_seat() { return t('Đặt ghế', 'Book a seat') },
 }
+
+// Kept outside the page, which is remounted when the language changes.
+let transcript = { userId: null, messages: [] }
 
 function ToolCalls({ calls }) {
   if (!calls?.length) return null
   return (
     <details className="mt-2 text-xs">
-      <summary className="cursor-pointer muted">Công cụ đã gọi ({calls.length})</summary>
+      <summary className="cursor-pointer muted">{t('Công cụ đã gọi (', 'Tools called (')}{calls.length})</summary>
       <ul className="mt-1 space-y-1">
         {calls.map((c, i) => (
           <li key={i} className="rounded bg-[var(--surface-2)] p-2 font-mono break-all">
@@ -67,10 +71,10 @@ function Message({ m, onBook, onFaceBook, busy }) {
           <div className="flex flex-wrap gap-2 mt-3">
             {r.suggestedSeats.map((s) => (
               <button key={s.seatCode} className="btn btn-sm" disabled={busy} onClick={() => onBook(s.seatCode)}>
-                Đặt {s.seatCode}
+                {t('Đặt', 'Book')} {s.seatCode}
                 <span className="muted font-normal">
                   {s.hasPowerOutlet ? ' ⚡' : ''}
-                  {s.quietZone ? ' 🤫' : ''}, khu đang dùng {s.zoneOccupancyPercent}%
+                  {s.quietZone ? ' 🤫' : ''}{t(', khu đang dùng', ', zone in use:')} {s.zoneOccupancyPercent}%
                 </span>
               </button>
             ))}
@@ -78,15 +82,15 @@ function Message({ m, onBook, onFaceBook, busy }) {
         )}
         {faceSeat && (
           <button className="btn btn-primary btn-sm mt-3" disabled={busy} onClick={() => onFaceBook(faceSeat)}>
-            Xác thực khuôn mặt và đặt {faceSeat}
+            {t('Xác thực khuôn mặt và đặt', 'Verify face and book')} {faceSeat}
           </button>
         )}
         {r.reservation && (
           <div className="mt-3 rounded-lg bg-[var(--surface-2)] p-3 text-sm">
-            ✅ Đã giữ ghế <strong>{r.reservation.seatCode}</strong>
-            {r.reservation.expireAt && <> — check-in trước {formatTime(r.reservation.expireAt)}</>}.{' '}
+            {t('✅ Đã giữ ghế', '✅ Booked seat')} <strong>{r.reservation.seatCode}</strong>
+            {r.reservation.expireAt && <> {t('— check-in trước', '— check in before')} {formatTime(r.reservation.expireAt)}</>}.{' '}
             <Link to="/me" className="text-[var(--accent)] font-semibold">
-              Xem chỗ của tôi
+              {t('Xem chỗ của tôi', 'View my seat')}
             </Link>
           </div>
         )}
@@ -98,8 +102,8 @@ function Message({ m, onBook, onFaceBook, busy }) {
 }
 
 export default function AssistantPage() {
-  const { refreshUser } = useAuth()
-  const [messages, setMessages] = useState([])
+  const { user, refreshUser } = useAuth()
+  const [messages, setMessages] = useState(() => (transcript.userId === user.id ? transcript.messages : []))
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [sessionId, setSessionId] = useState(() => sessionStorage.getItem(SESSION_KEY))
@@ -110,13 +114,17 @@ export default function AssistantPage() {
         ...list,
         {
           role: 'assistant',
-          data: { reply: `Đã xác thực khuôn mặt và giữ ghế ${reservation.seatCode} cho bạn.`, reservation, engine: 'face-check' },
+          data: { reply: t(`Đã xác thực khuôn mặt và giữ ghế ${reservation.seatCode} cho bạn.`, `Your face is verified and seat ${reservation.seatCode} is booked for you.`), reservation, engine: 'face-check' },
         },
       ])
       refreshUser().catch(() => {})
     },
     onError: (e) => setMessages((list) => [...list, { role: 'error', text: errorMessage(e) }]),
   })
+
+  useEffect(() => {
+    transcript = { userId: user.id, messages }
+  }, [user.id, messages])
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
@@ -153,12 +161,12 @@ export default function AssistantPage() {
     <div className="max-w-3xl mx-auto flex flex-col gap-4" style={{ minHeight: 'calc(100vh - 8rem)' }}>
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Trợ lý AI</h1>
-          <p className="secondary text-sm">Hỏi bằng tiếng Việt hoặc tiếng Anh. Trợ lý có thể tìm ghế, xem dự báo và đặt chỗ giúp bạn.</p>
+          <h1 className="text-2xl font-bold">{t('Trợ lý AI', 'AI assistant')}</h1>
+          <p className="secondary text-sm">{t('Hỏi bằng tiếng Việt hoặc tiếng Anh. Trợ lý có thể tìm ghế, xem dự báo và đặt chỗ giúp bạn.', 'Ask in Vietnamese or English. The assistant can find seats, check the forecast and book for you.')}</p>
         </div>
         {messages.length > 0 && (
           <button className="btn btn-sm" onClick={reset}>
-            Cuộc trò chuyện mới
+            {t('Cuộc trò chuyện mới', 'New conversation')}
           </button>
         )}
       </div>
@@ -166,9 +174,9 @@ export default function AssistantPage() {
       <div className="flex-1 space-y-3" aria-live="polite">
         {messages.length === 0 && (
           <div className="card p-4 space-y-2">
-            <p className="label">Thử hỏi</p>
+            <p className="label">{t('Thử hỏi', 'Try asking')}</p>
             <div className="flex flex-wrap gap-2">
-              {EXAMPLES.map((ex) => (
+              {EXAMPLES.map((pair) => t(...pair)).map((ex) => (
                 <button key={ex} className="btn btn-sm" onClick={() => send(ex)}>
                   {ex}
                 </button>
@@ -181,11 +189,11 @@ export default function AssistantPage() {
             key={i}
             m={m}
             busy={busy || faceBooking.busy}
-            onBook={(code) => send(`Đặt ghế ${code}`)}
+            onBook={(code) => send(t(`Đặt ghế ${code}`, `Book seat ${code}`))}
             onFaceBook={(code) => faceBooking.start(code, 'AI_CHATBOT')}
           />
         ))}
-        {busy && <p className="text-sm muted">Trợ lý đang trả lời…</p>}
+        {busy && <p className="text-sm muted">{t('Trợ lý đang trả lời…', 'The assistant is replying…')}</p>}
         <div ref={endRef} />
       </div>
       {faceBooking.modal}
@@ -199,14 +207,14 @@ export default function AssistantPage() {
       >
         <input
           className="input flex-1 border-none"
-          placeholder="Nhập câu hỏi…"
+          placeholder={t('Nhập câu hỏi…', 'Type a question…')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          aria-label="Câu hỏi cho trợ lý"
+          aria-label={t('Câu hỏi cho trợ lý', 'Question for the assistant')}
           maxLength={1000}
         />
         <button className="btn btn-primary" disabled={busy || !input.trim()}>
-          Gửi
+          {t('Gửi', 'Send')}
         </button>
       </form>
     </div>

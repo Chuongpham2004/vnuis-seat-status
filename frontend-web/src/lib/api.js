@@ -1,4 +1,5 @@
 // Thin fetch wrapper for backend-core (/api/v1). Errors are RFC 7807 problems with a stable `code`.
+import { t } from './i18n'
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '') + '/api/v1'
 const TOKEN_KEY = 'library.accessToken'
@@ -53,7 +54,7 @@ export async function request(path, { method = 'GET', body, params, signal, auth
     })
   } catch (e) {
     if (e.name === 'AbortError') throw e
-    throw new ApiError(0, 'NETWORK_ERROR', 'Không kết nối được tới máy chủ')
+    throw new ApiError(0, 'NETWORK_ERROR', t('Không kết nối được tới máy chủ', 'Cannot reach the server'))
   }
 
   if (res.status === 204) return null

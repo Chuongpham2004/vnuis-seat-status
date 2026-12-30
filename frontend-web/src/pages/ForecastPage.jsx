@@ -5,19 +5,20 @@ import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { formatDay, formatTime, hourOf } from '../lib/format'
 import { zoneColor } from '../lib/seatStatus'
+import { t } from '../lib/i18n'
 
 const LEVEL = {
-  LOW: ['Vắng', 'tone-good'],
-  MEDIUM: ['Vừa phải', 'tone-warning'],
-  HIGH: ['Đông', 'tone-critical'],
+  LOW: [['Vắng', 'Quiet'], 'tone-good'],
+  MEDIUM: [['Vừa phải', 'Moderate'], 'tone-warning'],
+  HIGH: [['Đông', 'Busy'], 'tone-critical'],
 }
 
-const ZONE_NAMES = { A: 'Khu A (yên tĩnh)', B: 'Khu B (chung)', C: 'Khu C (nhóm)' }
+const ZONE_NAMES = { get A() { return t('Khu A (yên tĩnh)', 'Zone A (quiet)') }, get B() { return t('Khu B (chung)', 'Zone B (shared)') }, get C() { return t('Khu C (nhóm)', 'Zone C (group)') } }
 
 function toSeries(forecast) {
   return {
     key: forecast.zoneCode,
-    label: `Khu ${forecast.zoneCode}`,
+    label: t(`Khu ${forecast.zoneCode}`, `Zone ${forecast.zoneCode}`),
     color: zoneColor(forecast.zoneCode),
     points: forecast.points.map((p) => ({ t: new Date(p.time), v: p.predictedRate, lo: p.lower, hi: p.upper })),
   }
@@ -62,21 +63,21 @@ export default function ForecastPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Dự báo mức độ đông đúc</h1>
+        <h1 className="text-2xl font-bold">{t('Dự báo mức độ đông đúc', 'Occupancy forecast')}</h1>
         <p className="secondary text-sm">
-          Mô hình LightGBM dự báo tỷ lệ ghế có người theo giờ, dựa trên lịch sử, giờ trong ngày, cuối tuần và mùa thi.
+          {t('Mô hình LightGBM dự báo tỷ lệ ghế có người theo giờ, dựa trên lịch sử, giờ trong ngày, cuối tuần và mùa thi.', 'A LightGBM model forecasts the share of occupied seats per hour from history, time of day, weekends and exam periods.')}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bộ lọc dự báo">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Bộ lọc dự báo', 'Forecast filters')}>
         <select className="input w-auto" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-          <option value={12}>12 giờ tới</option>
-          <option value={24}>24 giờ tới</option>
-          <option value={48}>48 giờ tới</option>
-          <option value={168}>7 ngày tới</option>
+          <option value={12}>{t('12 giờ tới', 'Next 12 hours')}</option>
+          <option value={24}>{t('24 giờ tới', 'Next 24 hours')}</option>
+          <option value={48}>{t('48 giờ tới', 'Next 48 hours')}</option>
+          <option value={168}>{t('7 ngày tới', 'Next 7 days')}</option>
         </select>
         <select className="input w-auto" value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">So sánh cả 3 khu</option>
+          <option value="">{t('So sánh cả 3 khu', 'Compare all 3 zones')}</option>
           {Object.entries(ZONE_NAMES).map(([code, name]) => (
             <option key={code} value={code}>
               {name}
@@ -84,13 +85,13 @@ export default function ForecastPage() {
           ))}
         </select>
         <button className="btn btn-sm" onClick={() => setShowTable((v) => !v)}>
-          {showTable ? 'Ẩn bảng số liệu' : 'Xem bảng số liệu'}
+          {showTable ? t('Ẩn bảng số liệu', 'Hide data table') : t('Xem bảng số liệu', 'Show data table')}
         </button>
       </div>
 
       {error ? (
         <div className="card p-5">
-          <p className="font-semibold">Không tải được dự báo</p>
+          <p className="font-semibold">{t('Không tải được dự báo', 'Could not load the forecast')}</p>
           <p className="text-sm secondary">{errorMessage(error)}</p>
         </div>
       ) : (
@@ -99,24 +100,24 @@ export default function ForecastPage() {
             {(data || []).map((f) => {
               const best = quietestHour(f.points)
               const now = f.points[0]
-              const [lvl, tone] = LEVEL[now?.level] || ['—', 'tone-neutral']
+              const [lvl, tone] = LEVEL[now?.level] || [['—', '—'], 'tone-neutral']
               return (
                 <div key={f.zoneCode} className="card p-4" style={{ opacity: loading ? 0.6 : 1 }}>
                   <p className="flex items-center gap-2 label">
                     <span className="line-key" style={{ background: zoneColor(f.zoneCode), width: 16 }} />
-                    {ZONE_NAMES[f.zoneCode] || `Khu ${f.zoneCode}`}
+                    {ZONE_NAMES[f.zoneCode] || t(`Khu ${f.zoneCode}`, `Zone ${f.zoneCode}`)}
                   </p>
                   <p className="text-3xl font-bold mt-1">{now ? `${now.predictedPercent}%` : '—'}</p>
                   <p className="text-sm secondary flex items-center gap-2">
-                    giờ tới
+                    {t('giờ tới', 'next hour')}
                     <span className={'chip ' + tone}>
                       <span className="dot" />
-                      {lvl}
+                      {t(...lvl)}
                     </span>
                   </p>
                   {best && (
                     <p className="text-xs secondary mt-2">
-                      Vắng nhất: <strong>{formatX(new Date(best.time), true)}</strong> (~{best.predictedPercent}%)
+                      {t('Vắng nhất:', 'Quietest:')} <strong>{formatX(new Date(best.time), true)}</strong> (~{best.predictedPercent}%)
                     </p>
                   )}
                 </div>
@@ -126,21 +127,21 @@ export default function ForecastPage() {
 
           <section className="card p-4 space-y-3" style={{ opacity: loading ? 0.6 : 1 }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Tỷ lệ chỗ có người dự kiến</h2>
+              <h2 className="font-semibold">{t('Tỷ lệ chỗ có người dự kiến', 'Predicted share of occupied seats')}</h2>
               {series.length > 1 && <Legend items={series} />}
             </div>
             {series.length === 1 && (
-              <p className="text-xs muted">Dải mờ: khoảng sai số ± RMSE của mô hình ({data[0].rmse}).</p>
+              <p className="text-xs muted">{t('Dải mờ: khoảng sai số ± RMSE của mô hình (', 'Shaded band: model error of ± RMSE (')}{data[0].rmse}).</p>
             )}
             <LineChart
               series={series}
               showBand={series.length === 1}
               formatX={formatX}
-              ariaLabel="Biểu đồ dự báo tỷ lệ chỗ có người theo giờ"
+              ariaLabel={t('Biểu đồ dự báo tỷ lệ chỗ có người theo giờ', 'Chart of predicted seat occupancy by hour')}
             />
             {data?.[0] && (
               <p className="text-xs muted">
-                Mô hình {data[0].model}, bộ nhớ đệm {data[0].cache?.hit ? 'trúng' : 'trượt'}
+                {t('Mô hình', 'Model')} {data[0].model}{t(', bộ nhớ đệm', ', cache')} {data[0].cache?.hit ? t('trúng', 'hit') : t('trượt', 'miss')}
               </p>
             )}
           </section>
@@ -150,9 +151,9 @@ export default function ForecastPage() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>Thời điểm</th>
+                    <th>{t('Thời điểm', 'Time')}</th>
                     {data.map((f) => (
-                      <th key={f.zoneCode}>Khu {f.zoneCode}</th>
+                      <th key={f.zoneCode}>{t('Khu', 'Zone')} {f.zoneCode}</th>
                     ))}
                   </tr>
                 </thead>

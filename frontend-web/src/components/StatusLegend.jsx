@@ -1,8 +1,9 @@
 import { OFFERED_META, SEAT_STATUS, SEAT_STATUS_ORDER } from '../lib/seatStatus'
+import { t } from '../lib/i18n'
 
 export default function StatusLegend({ counts, showMine = true }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" aria-label="Chú thích trạng thái ghế">
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" aria-label={t('Chú thích trạng thái ghế', 'Seat status legend')}>
       {SEAT_STATUS_ORDER.map((s) => (
         <li key={s} className="flex items-center gap-1.5">
           <span className={'swatch ' + SEAT_STATUS[s].className} />
@@ -21,13 +22,13 @@ export default function StatusLegend({ counts, showMine = true }) {
       </li>
       <li className="flex items-center gap-1.5">
         <span className="swatch swatch-offline" />
-        <span className="secondary">Cảm biến mất kết nối</span>
+        <span className="secondary">{t('Cảm biến mất kết nối', 'Sensor offline')}</span>
       </li>
-      <li className="secondary">⚡ ổ điện</li>
+      <li className="secondary">{t('⚡ ổ điện', '⚡ power outlet')}</li>
       <li className="flex items-center gap-1.5 secondary">
-        <span className="inline-block w-5 h-3 rounded-full border border-[var(--ink-secondary)]" /> bàn nhóm
+        <span className="inline-block w-5 h-3 rounded-full border border-[var(--ink-secondary)]" /> {t('bàn nhóm', 'group table')}
       </li>
-      {showMine && <li className="secondary">★ ghế của bạn</li>}
+      {showMine && <li className="secondary">{t('★ ghế của bạn', '★ your seat')}</li>}
     </ul>
   )
 }

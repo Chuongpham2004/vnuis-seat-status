@@ -10,6 +10,7 @@ import { errorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration } from '../lib/format'
 import { BOOKING_SOURCE, RESERVATION_STATUS } from '../lib/seatStatus'
 import { useSubscription } from '../realtime/RealtimeContext'
+import { t } from '../lib/i18n'
 
 function CreditMeter({ score }) {
   // Meter: the fill carries severity, the track is a lighter step of the same ramp.
@@ -60,12 +61,12 @@ export default function MyReservationsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Chỗ của tôi</h1>
+      <h1 className="text-2xl font-bold">{t('Chỗ của tôi', 'My seat')}</h1>
 
       <div className="grid md:grid-cols-[1fr_300px] gap-4 items-start">
         <div>
           {loading ? (
-            <p className="muted">Đang tải…</p>
+            <p className="muted">{t('Đang tải…', 'Loading…')}</p>
           ) : reservation ? (
             <ReservationCard
               reservation={reservation}
@@ -88,62 +89,62 @@ export default function MyReservationsPage() {
             />
           ) : (
             <div className="card p-5 space-y-2">
-              <p className="font-semibold">Bạn chưa giữ chỗ nào.</p>
+              <p className="font-semibold">{t('Bạn chưa giữ chỗ nào.', 'You have no seat booked.')}</p>
               <p className="text-sm secondary">
-                Chọn ghế trên{' '}
+                {t('Chọn ghế trên', 'Pick a seat on the')}{' '}
                 <Link to="/" className="text-[var(--accent)] font-semibold">
-                  bản đồ
+                  {t('bản đồ', 'map')}
                 </Link>{' '}
-                hoặc nhờ{' '}
+                {t('hoặc nhờ', 'or ask the')}{' '}
                 <Link to="/assistant" className="text-[var(--accent)] font-semibold">
-                  trợ lý AI
+                  {t('trợ lý AI', 'AI assistant')}
                 </Link>{' '}
-                tìm giúp.
+                {t('tìm giúp.', 'to find one.')}
               </p>
             </div>
           )}
         </div>
 
         <section className="card p-5 space-y-3">
-          <p className="label">Điểm uy tín</p>
+          <p className="label">{t('Điểm uy tín', 'Credit score')}</p>
           <p className="text-3xl font-bold">
             {user.creditScore}
             <span className="text-base secondary font-normal">/100</span>
           </p>
           <CreditMeter score={user.creditScore} />
           <ul className="text-xs secondary space-y-1">
-            <li>+2 khi check-in đúng hạn và trả chỗ</li>
-            <li>−10 khi đặt mà không đến</li>
-            <li>Dưới 60 điểm: tạm khoá đặt chỗ 3 ngày</li>
+            <li>{t('+2 khi check-in đúng hạn và trả chỗ', '+2 for checking in on time and checking out')}</li>
+            <li>{t('−10 khi đặt mà không đến', '−10 for a no-show')}</li>
+            <li>{t('Dưới 60 điểm: tạm khoá đặt chỗ 3 ngày', 'Below 60 points: booking suspended for 3 days')}</li>
           </ul>
           {!user.canBook && (
             <p className="text-sm text-[var(--critical)]">
-              Đang bị khoá đặt chỗ{user.bannedUntil ? ` đến ${formatDateTime(user.bannedUntil)}` : ''}.
+              {t('Đang bị khoá đặt chỗ', 'Booking is suspended')}{user.bannedUntil ? t(` đến ${formatDateTime(user.bannedUntil)}`, ` until ${formatDateTime(user.bannedUntil)}`) : ''}.
             </p>
           )}
           <p className="text-sm border-t border-[var(--grid)] pt-3">
-            Khuôn mặt: {user.faceEnrolled ? 'đã đăng ký' : 'chưa đăng ký'} ·{' '}
+            {t('Khuôn mặt:', 'Face data:')} {user.faceEnrolled ? t('đã đăng ký', 'enrolled') : t('chưa đăng ký', 'not enrolled')} ·{' '}
             <Link to="/face/enroll" className="text-[var(--accent)] font-semibold">
-              Quản lý
+              {t('Quản lý', 'Manage')}
             </Link>
           </p>
         </section>
       </div>
 
       <section className="card overflow-x-auto">
-        <h2 className="font-semibold p-4 pb-2">Lịch sử đặt chỗ</h2>
+        <h2 className="font-semibold p-4 pb-2">{t('Lịch sử đặt chỗ', 'Booking history')}</h2>
         {error && <p className="px-4 text-sm text-[var(--critical)]">{error}</p>}
         {history.length === 0 ? (
-          <p className="px-4 pb-4 text-sm secondary">Chưa có lượt đặt nào.</p>
+          <p className="px-4 pb-4 text-sm secondary">{t('Chưa có lượt đặt nào.', 'No bookings yet.')}</p>
         ) : (
           <table className="data">
             <thead>
               <tr>
-                <th>Ghế</th>
-                <th>Nguồn</th>
-                <th>Đặt lúc</th>
-                <th>Thời gian ngồi</th>
-                <th>Kết quả</th>
+                <th>{t('Ghế', 'Seat')}</th>
+                <th>{t('Nguồn', 'Source')}</th>
+                <th>{t('Đặt lúc', 'Booked at')}</th>
+                <th>{t('Thời gian ngồi', 'Time seated')}</th>
+                <th>{t('Kết quả', 'Result')}</th>
               </tr>
             </thead>
             <tbody>

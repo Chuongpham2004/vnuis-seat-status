@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage } from '../lib/errors'
+import { t } from '../lib/i18n'
 
 const DEMO_ACCOUNTS = [
-  ['SV001', 'Sinh viên (100 điểm)'],
-  ['SV005', 'Sinh viên (65 điểm, demo khoá)'],
-  ['ADMIN001', 'Thủ thư / quản trị'],
+  ['SV001', ['Sinh viên (100 điểm)', 'Student (100 points)']],
+  ['SV005', ['Sinh viên (65 điểm, demo khoá)', 'Student (65 points, ban demo)']],
+  ['ADMIN001', ['Thủ thư / quản trị', 'Librarian / admin']],
 ]
 
 export default function LoginPage() {
@@ -39,12 +40,12 @@ export default function LoginPage() {
     <div className="max-w-sm mx-auto mt-8 space-y-4">
       <form className="card p-6 space-y-4" onSubmit={submit}>
         <div>
-          <h1 className="text-xl font-bold">Đăng nhập</h1>
-          <p className="text-sm secondary">Dùng mã sinh viên hoặc email trường.</p>
+          <h1 className="text-xl font-bold">{t('Đăng nhập', 'Sign in')}</h1>
+          <p className="text-sm secondary">{t('Dùng mã sinh viên hoặc email trường.', 'Use your student ID or school email.')}</p>
         </div>
         <div className="space-y-1">
           <label className="label" htmlFor="username">
-            Mã sinh viên / email
+            {t('Mã sinh viên / email', 'Student ID / email')}
           </label>
           <input
             id="username"
@@ -58,7 +59,7 @@ export default function LoginPage() {
         </div>
         <div className="space-y-1">
           <label className="label" htmlFor="password">
-            Mật khẩu
+            {t('Mật khẩu', 'Password')}
           </label>
           <input
             id="password"
@@ -76,20 +77,20 @@ export default function LoginPage() {
           </p>
         )}
         <button className="btn btn-primary w-full" disabled={busy}>
-          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          {busy ? t('Đang đăng nhập…', 'Signing in…') : t('Đăng nhập', 'Sign in')}
         </button>
       </form>
 
       {(import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true') && (
         <div className="card p-4 text-sm space-y-2">
-          <p className="label">Tài khoản demo (mật khẩu Password@123)</p>
+          <p className="label">{t('Tài khoản demo (mật khẩu Password@123)', 'Demo accounts (password Password@123)')}</p>
           <div className="flex flex-wrap gap-2">
             {DEMO_ACCOUNTS.map(([code, label]) => (
               <button
                 key={code}
                 type="button"
                 className="btn btn-sm"
-                title={label}
+                title={t(...label)}
                 onClick={() => {
                   setUsername(code)
                   setPassword('Password@123')

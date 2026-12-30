@@ -1,4 +1,5 @@
 import FaceCheck from './FaceCheck'
+import { t } from '../lib/i18n'
 
 /** Dialog running the face check before a booking. */
 export default function FaceVerifyModal({ seatCode, onVerified, onClose }) {
@@ -12,9 +13,9 @@ export default function FaceVerifyModal({ seatCode, onVerified, onClose }) {
       <div className="card w-full max-w-sm space-y-3 p-5">
         <div>
           <h2 id="face-verify-title" className="text-lg font-bold">
-            Xác thực khuôn mặt
+            {t('Xác thực khuôn mặt', 'Face verification')}
           </h2>
-          <p className="text-sm secondary">Xác nhận đúng là bạn trước khi giữ ghế {seatCode}.</p>
+          <p className="text-sm secondary">{t('Xác nhận đúng là bạn trước khi giữ ghế', 'Confirm it is you before booking seat')} {seatCode}.</p>
         </div>
         <FaceCheck mode="verify" onSuccess={onVerified} onCancel={onClose} />
       </div>

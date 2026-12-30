@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../lib/i18n'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const STEP_TEXT = {
-  CENTER: { title: 'Nhìn thẳng vào camera', arrow: '●' },
-  LEFT: { title: 'Từ từ quay đầu sang TRÁI', arrow: '←' },
-  RIGHT: { title: 'Từ từ quay đầu sang PHẢI', arrow: '→' },
+  CENTER: { get title() { return t('Nhìn thẳng vào camera', 'Look straight at the camera') }, arrow: '●' },
+  LEFT: { get title() { return t('Từ từ quay đầu sang TRÁI', 'Slowly turn your head to the LEFT') }, arrow: '←' },
+  RIGHT: { get title() { return t('Từ từ quay đầu sang PHẢI', 'Slowly turn your head to the RIGHT') }, arrow: '→' },
 }
 
 const STEP_MS = 2400 // time the student gets per step
@@ -56,7 +57,7 @@ export default function FaceCapture({ steps, onDone, onCancel }) {
         await video.play()
         if (!cancelled) setReady(true)
       } catch {
-        if (!cancelled) setError('Không mở được camera trước. Hãy cho phép quyền camera cho trang này.')
+        if (!cancelled) setError(t('Không mở được camera trước. Hãy cho phép quyền camera cho trang này.', 'Cannot open the front camera. Please allow camera access for this page.'))
       }
     }
     open()
@@ -108,7 +109,7 @@ export default function FaceCapture({ steps, onDone, onCancel }) {
             className="absolute inset-0 h-full w-full object-cover -scale-x-100"
             muted
             playsInline
-            aria-label="Hình ảnh camera"
+            aria-label={t('Hình ảnh camera', 'Camera preview')}
           />
           {/* oval guide */}
           <div
@@ -124,7 +125,7 @@ export default function FaceCapture({ steps, onDone, onCancel }) {
                 {text.arrow}
               </p>
               <p className="mt-1 font-semibold" aria-live="assertive">
-                Bước {current + 1}/{steps.length}: {text.title}
+                {t('Bước', 'Step')} {current + 1}/{steps.length}: {text.title}
               </p>
               <div className="mt-2 h-1.5 rounded bg-white/25">
                 <div className="h-full rounded bg-[var(--good)] transition-all" style={{ width: `${progress * 100}%` }} />
@@ -137,18 +138,18 @@ export default function FaceCapture({ steps, onDone, onCancel }) {
       {current < 0 && !error && (
         <div className="space-y-2 text-sm">
           <p className="secondary">
-            Đặt khuôn mặt vào khung oval, đủ ánh sáng, chỉ một người trước camera. Bạn sẽ làm lần lượt:{' '}
+            {t('Đặt khuôn mặt vào khung oval, đủ ánh sáng, chỉ một người trước camera. Bạn sẽ làm lần lượt:', 'Place your face in the oval, with good light and nobody else in view. You will do these in turn:')}{' '}
             <strong>{steps.map((s) => STEP_TEXT[s].title.toLowerCase()).join(' → ')}</strong>.
           </p>
           <button className="btn btn-primary w-full" onClick={record} disabled={!ready}>
-            {ready ? 'Bắt đầu' : 'Đang mở camera…'}
+            {ready ? t('Bắt đầu', 'Start') : t('Đang mở camera…', 'Opening camera…')}
           </button>
         </div>
       )}
-      {current >= 0 && current < steps.length && <p className="text-center text-sm muted">Giữ nguyên tư thế khi thanh tiến trình chạy.</p>}
+      {current >= 0 && current < steps.length && <p className="text-center text-sm muted">{t('Giữ nguyên tư thế khi thanh tiến trình chạy.', 'Hold the pose while the progress bar runs.')}</p>}
       {onCancel && current < 0 && (
         <button className="btn btn-sm w-full" onClick={onCancel}>
-          Huỷ
+          {t('Huỷ', 'Cancel')}
         </button>
       )}
     </div>

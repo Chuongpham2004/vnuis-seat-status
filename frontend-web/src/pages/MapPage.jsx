@@ -13,7 +13,9 @@ import { useLiveSeats } from '../hooks/useLiveSeats'
 import { useWaitlist } from '../hooks/useWaitlist'
 import { errorMessage } from '../lib/errors'
 import { formatPercent } from '../lib/format'
+import { zoneName } from '../lib/seatStatus'
 import { filterSeats, isOffered, seatGrid } from '../lib/seats'
+import { t } from '../lib/i18n'
 
 function Toggle({ checked, onChange, children }) {
   return (
@@ -31,13 +33,13 @@ function ZoneSign({ zone, active, onToggle }) {
       <span className="sign-letter" aria-hidden>
         {zone.code}
       </span>
-      <span className="hidden lg:block font-semibold leading-snug">{zone.name.replace(/^Khu \w+ - /, '')}</span>
+      <span className="hidden lg:block font-semibold leading-snug">{zoneName(zone).replace(/^(Khu|Zone) \w+ - /, '')}</span>
       <span className="sign-sub">
         <span className="text-base font-bold text-[var(--sign-ink)] tabular-nums">{zone.available}</span>
-        <span className="lg:hidden"> trống</span>
+        <span className="lg:hidden"> {t('trống', 'free')}</span>
         <span className="hidden lg:inline">
           {' '}
-          chỗ trống trên {zone.totalSeats}, tầng {zone.floorNumber}
+          {t('chỗ trống trên', 'free of')} {zone.totalSeats}{t(', tầng', ', floor')} {zone.floorNumber}
         </span>
       </span>
     </button>
@@ -56,11 +58,11 @@ function Room({ zone, seats, filters, selectedCode, mySeatCode, onSelect, since 
         </span>
         <div className="min-w-0">
           <h2 id={`zone-${zone.code}`} className="font-semibold">
-            {zone.name}
+            {zoneName(zone)}
           </h2>
           <p className="text-xs secondary">
-            {zone.available} chỗ trống, đang dùng {formatPercent(zone.occupancyRate)}
-            {zone.offlineDevices > 0 && `, ${zone.offlineDevices} cảm biến mất kết nối`}
+            {zone.available} {t('chỗ trống, đang dùng', 'free, in use:')} {formatPercent(zone.occupancyRate)}
+            {zone.offlineDevices > 0 && t(`, ${zone.offlineDevices} cảm biến mất kết nối`, `, sensors offline: ${zone.offlineDevices}`)}
           </p>
         </div>
       </div>
@@ -126,12 +128,12 @@ export default function MapPage() {
     return [...byFloor.entries()].sort((a, b) => a[0] - b[0])
   }, [zones, zoneFilter])
 
-  if (loading) return <p className="muted">Đang tải sơ đồ…</p>
+  if (loading) return <p className="muted">{t('Đang tải sơ đồ…', 'Loading the map…')}</p>
   if (error && !seats.length) {
     return (
       <div className="card p-6 max-w-lg">
-        <p className="font-semibold">Chưa tải được sơ đồ ghế</p>
-        <p className="secondary text-sm mt-1">{errorMessage(error)} Kiểm tra backend-core đang chạy ở cổng 8080.</p>
+        <p className="font-semibold">{t('Chưa tải được sơ đồ ghế', 'Could not load the seat map')}</p>
+        <p className="secondary text-sm mt-1">{errorMessage(error)} {t('Kiểm tra backend-core đang chạy ở cổng 8080.', 'Check that backend-core is running on port 8080.')}</p>
       </div>
     )
   }
@@ -143,13 +145,13 @@ export default function MapPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
       <aside className="space-y-5 lg:sticky lg:top-20">
         <div>
-          <h1 className="page-title">Ngồi đâu bây giờ?</h1>
+          <h1 className="page-title">{t('Ngồi đâu bây giờ?', 'Where to sit?')}</h1>
           <p className="secondary text-sm mt-1">
-            {totalAvailable} trên {seats.length} chỗ đang trống. Cảm biến dưới mỗi ghế cập nhật sơ đồ theo thời gian thực.
+            {totalAvailable} {t('trên', 'of')} {seats.length} {t('chỗ đang trống. Cảm biến dưới mỗi ghế cập nhật sơ đồ theo thời gian thực.', 'seats are free. A sensor under each seat updates the map in real time.')}
           </p>
         </div>
 
-        <nav className="grid grid-cols-3 lg:grid-cols-1 gap-2" aria-label="Các khu">
+        <nav className="grid grid-cols-3 lg:grid-cols-1 gap-2" aria-label={t('Các khu', 'Zones')}>
           {zones.map((z) => (
             <ZoneSign
               key={z.code}
@@ -160,18 +162,18 @@ export default function MapPage() {
           ))}
         </nav>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Bộ lọc">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Bộ lọc', 'Filters')}>
           <Toggle checked={filters.onlyAvailable} onChange={(v) => setFilters((f) => ({ ...f, onlyAvailable: v }))}>
-            Chỉ ghế trống
+            {t('Chỉ ghế trống', 'Free seats only')}
           </Toggle>
           <Toggle checked={filters.power} onChange={(v) => setFilters((f) => ({ ...f, power: v }))}>
-            Có ổ điện
+            {t('Có ổ điện', 'Power outlet')}
           </Toggle>
           <Toggle
             checked={filters.type === 'GROUP_TABLE'}
             onChange={(v) => setFilters((f) => ({ ...f, type: v ? 'GROUP_TABLE' : '' }))}
           >
-            Bàn nhóm
+            {t('Bàn nhóm', 'Group table')}
           </Toggle>
         </div>
 
@@ -209,17 +211,17 @@ export default function MapPage() {
         {!user && (
           <p className="text-sm secondary">
             <Link to="/login" className="font-semibold text-[var(--ink-primary)] underline underline-offset-4">
-              Đăng nhập
+              {t('Đăng nhập', 'Sign in')}
             </Link>{' '}
-            để giữ chỗ trước và nhờ trợ lý tìm ghế.
+            {t('để giữ chỗ trước và nhờ trợ lý tìm ghế.', 'to book ahead and let the assistant find you a seat.')}
           </p>
         )}
       </aside>
 
-      <section className="plan p-3 sm:p-6 space-y-6 min-w-0" aria-label="Sơ đồ mặt bằng">
+      <section className="plan p-3 sm:p-6 space-y-6 min-w-0" aria-label={t('Sơ đồ mặt bằng', 'Floor plan')}>
         {floors.map(([floor, floorZones]) => (
           <div key={floor} className="space-y-3">
-            <h2 className="text-sm font-semibold secondary">Tầng {floor}</h2>
+            <h2 className="text-sm font-semibold secondary">{t('Tầng', 'Floor')} {floor}</h2>
             <div className="grid gap-6 xl:grid-cols-2">
               {floorZones.map((zone) => (
                 <Room
