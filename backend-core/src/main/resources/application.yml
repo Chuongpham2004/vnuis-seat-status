@@ -51,6 +51,11 @@ app:
     lock-wait-millis: 3000                                    # how long system events wait for the seat lock
     reconcile-interval-ms: ${RECONCILE_INTERVAL_MS:30000}
     reconcile-grace-seconds: 2
+  waitlist:
+    offer-ttl-seconds: ${WAITLIST_OFFER_TTL_SECONDS:120}      # a released seat is held this long for the invited student
+    max-missed-offers: 2
+    credit-bonus-seconds: 300                                 # queue head start at 100 credit (0 at min-to-book)
+    max-wait-seconds: 14400
   credit:
     min-to-book: 60
     no-show-penalty: 10

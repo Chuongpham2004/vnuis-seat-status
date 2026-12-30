@@ -17,6 +17,8 @@ public class SeatTimerService {
     public static final String SEAT_WALKIN = "timer:seat:walkin:";
     public static final String SEAT_AWAY_PENDING = "timer:seat:awaypending:";
 
+    public static final String WAITLIST_OFFER = "timer:waitlist:offer:";
+
     private final StringRedisTemplate redis;
 
     public SeatTimerService(StringRedisTemplate redis) {
@@ -66,6 +68,19 @@ public class SeatTimerService {
 
     public void cancelAwayPending(String seatCode) {
         redis.delete(SEAT_AWAY_PENDING + seatCode);
+    }
+
+    // ---- waitlist offer window ----
+    public void startOffer(UUID entryId, String seatCode, Duration ttl) {
+        redis.opsForValue().set(WAITLIST_OFFER + entryId, seatCode, ttl);
+    }
+
+    public void cancelOffer(UUID entryId) {
+        redis.delete(WAITLIST_OFFER + entryId);
+    }
+
+    public boolean offerExists(UUID entryId) {
+        return Boolean.TRUE.equals(redis.hasKey(WAITLIST_OFFER + entryId));
     }
 
     /** Clear every seat-level timer (used when a seat is released). */

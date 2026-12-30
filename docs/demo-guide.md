@@ -1,6 +1,6 @@
-# Hướng dẫn demo end-to-end (chỉ dùng mô phỏng, không cần ESP32)
+# Hướng dẫn demo end-to-end (IoT mô phỏng, không có phần cứng)
 
-Toàn bộ 60 ghế do `iot-simulator` đóng vai, kể cả `A-01` (bật `SIMULATE_ESP32=true`).
+Toàn bộ 60 ghế do `iot-simulator` đóng vai.
 Backend chạy profile `demo` để rút ngắn thời gian chờ, nên cả buổi demo khoảng 20–25 phút.
 
 | Bộ đếm | Thực tế | Profile `demo` |
@@ -15,11 +15,10 @@ Backend chạy profile `demo` để rút ngắn thời gian chờ, nên cả bu�
 ## 0. Chuẩn bị (làm trước buổi bảo vệ)
 
 1. Mở Docker Desktop.
-2. Tạo `infra/.env` (file này đã được gitignore) với 2 dòng:
+2. Tạo `infra/.env` (file này đã được gitignore) với dòng:
 
    ```env
    DEMO_PROFILE=,demo
-   SIMULATE_ESP32=true
    ```
 
    Nếu muốn trợ lý dùng LLM thật thì thêm `ANTHROPIC_API_KEY=...` (hoặc OpenAI/Gemini/Ollama, xem `infra/.env.example`).
@@ -52,7 +51,6 @@ Tài khoản (mật khẩu `Password@123`, trang đăng nhập có nút bấm nh
 Điều khiển simulator có 2 cách, kết quả như nhau:
 - Giao diện: `/admin/devices` → chọn ghế → **Ngồi / Rời đi / Mất kết nối / Kết nối lại / Thả về tự động**
 - Dòng lệnh: `docker exec lib-simulator python -m simulator sit A-05`
-  (dùng cách này cho `A-01`, vì dropdown trên giao diện chỉ liệt kê các thiết bị `SIM-*`)
 
 ---
 
@@ -110,6 +108,16 @@ Cửa sổ 1 (laptop có webcam, mở bằng `http://127.0.0.1:5173` để trìn
 - Mở thêm một cửa sổ ẩn danh với `SV002`. Hai sinh viên cùng bấm đặt một ghế trống: chỉ một người thành công, người kia nhận `SEAT_NOT_AVAILABLE`. Khoá phân tán Redisson tuần tự hoá mọi thao tác trên cùng một ghế.
 - Một sinh viên đang có đặt chỗ mà đặt thêm ghế khác thì bị chặn (`USER_HAS_ACTIVE_RESERVATION`).
 
+### Bước 7b — Hàng chờ thông minh (3 phút)
+1. Trên `/admin/devices` (chế độ **Thủ công**) bấm **Ngồi** cho mọi ghế khu A trừ `A-05` (chuẩn bị trước buổi demo, hoặc dùng lệnh `sit`).
+2. `SV001` đặt `A-05` rồi **không** check-in. Khu A hết chỗ.
+3. `SV002` chọn khu A trên sơ đồ → thẻ **Hết ghế phù hợp** → **Vào hàng chờ**. Thẻ hiện vị trí trong hàng.
+4. Sau 60 s `SV001` bị tính no-show. Ngay lúc đó `SV002` nhận thông báo **Đến lượt bạn**, ghế `A-05` hiện ⏳ **Đang mời hàng chờ** và đếm ngược 45 s.
+5. Người khác bấm vào `A-05` không đặt được. `SV002` bấm **Nhận ghế A-05** → xác thực khuôn mặt → có ghế.
+- **Điểm nhấn:** ghế được mời ngay trong khoá của thao tác giải phóng nên không ai chen ngang được. Bỏ lỡ lời mời không bị trừ điểm, nhưng lần thứ hai sẽ rời hàng.
+
+> Mở Docker Desktop trước buổi demo ít nhất 5 phút: đồng hồ của máy ảo Docker có thể bị chỉnh lại lúc mới khởi động, làm các bộ đếm chạy lệch ở lượt đầu.
+
 ### Bước 8 — Giờ cao điểm và dashboard admin (2 phút)
 - `/admin/devices` → **Kịch bản: Giờ cao điểm**. Khoảng 70% ghế trống có người ngồi, sơ đồ đầy dần theo thời gian thực.
 - `/admin`: các ô KPI, phân bổ theo khu, heatmap ngày × giờ, luồng sự kiện trực tiếp.
@@ -135,7 +143,6 @@ Cửa sổ 1 (sinh viên chưa có đặt chỗ, ví dụ `SV003`) vào `/assist
 |---|---|
 | Mở `localhost:5173` ra app khác | Dùng `http://127.0.0.1:5173` |
 | Timer vẫn 15 phút | Thiếu `DEMO_PROFILE=,demo` trong `infra/.env`. Sửa rồi chạy lại `./scripts/dev.ps1 app` |
-| `A-01` hiện OFFLINE | Thiếu `SIMULATE_ESP32=true`. Sửa rồi chạy lại `./scripts/dev.ps1 app` |
 | Bảng simulator báo "không kết nối được (cổng 8090)" | `docker logs lib-simulator`, rồi `docker restart lib-simulator` |
 | Trang dự báo hoặc trợ lý lỗi ngay sau khi khởi động | ai-service còn đang bootstrap. Đợi `docker logs lib-ai` báo train xong |
 | Ghế đổi trạng thái lung tung khi đang trình bày | Bấm **Chế độ: Thủ công** |

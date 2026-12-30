@@ -12,8 +12,11 @@ import vn.vnuis.library.domain.Reservation;
 import vn.vnuis.library.domain.ReservationStatus;
 import vn.vnuis.library.domain.Seat;
 import vn.vnuis.library.domain.SeatStatus;
+import vn.vnuis.library.domain.WaitlistEntry;
+import vn.vnuis.library.realtime.SeatEventBroadcaster;
 import vn.vnuis.library.repository.ReservationRepository;
 import vn.vnuis.library.repository.SeatRepository;
+import vn.vnuis.library.waitlist.WaitlistService;
 
 /**
  * Safety net for Redis key-expiry events, which are best-effort: they may fire late
@@ -29,14 +32,18 @@ public class ReconciliationJob {
     private final SeatRepository seats;
     private final SeatStateMachine stateMachine;
     private final SeatProperties props;
+    private final WaitlistService waitlist;
+    private final SeatEventBroadcaster broadcaster;
     private final AtomicBoolean ready = new AtomicBoolean(false);
 
     public ReconciliationJob(ReservationRepository reservations, SeatRepository seats, SeatStateMachine stateMachine,
-                             SeatProperties props) {
+                             SeatProperties props, WaitlistService waitlist, SeatEventBroadcaster broadcaster) {
         this.reservations = reservations;
         this.seats = seats;
         this.stateMachine = stateMachine;
         this.props = props;
+        this.waitlist = waitlist;
+        this.broadcaster = broadcaster;
     }
 
     void markReady() {
@@ -71,6 +78,21 @@ public class ReconciliationJob {
             } catch (RuntimeException e) {
                 log.warn("Reconcile away {} failed: {}", s.getSeatCode(), e.toString());
             }
+        }
+        for (WaitlistEntry e : waitlist.overdueOffers(now.minus(grace))) {
+            try {
+                stateMachine.onWaitlistOfferExpired(e.getId());
+                handled++;
+            } catch (RuntimeException ex) {
+                log.warn("Reconcile waitlist offer {} failed: {}", e.getId(), ex.toString());
+            }
+        }
+        try {
+            waitlist.closeStale(now).forEach(e -> broadcaster.notifyUser(e.getUserId(), "WAITLIST_CLOSED",
+                    "No suitable seat became free in time, so you left the waitlist", null));
+            stateMachine.offerFreeSeats();
+        } catch (RuntimeException ex) {
+            log.warn("Waitlist sweep failed: {}", ex.toString());
         }
         if (handled > 0) {
             log.info("Reconciliation processed {} overdue deadline(s)", handled);

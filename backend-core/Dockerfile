@@ -2,9 +2,11 @@
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .
-RUN mvn -q -B dependency:go-offline
 COPY src ./src
-RUN mvn -q -B -DskipTests package
+# Not dependency:go-offline: it resolves every optional transitive dependency
+# (e.g. flyway -> google-cloud-storage), some only on auth-gated repos -> 401.
+# The cache mount keeps ~/.m2 between builds instead.
+RUN --mount=type=cache,target=/root/.m2 mvn -q -B -DskipTests package
 
 # ---- run ----
 FROM eclipse-temurin:25-jre-alpine

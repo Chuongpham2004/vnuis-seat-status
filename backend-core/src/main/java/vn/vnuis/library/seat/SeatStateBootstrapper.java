@@ -21,9 +21,11 @@ import vn.vnuis.library.domain.Reservation;
 import vn.vnuis.library.domain.ReservationStatus;
 import vn.vnuis.library.domain.Seat;
 import vn.vnuis.library.domain.SeatStatus;
+import vn.vnuis.library.domain.WaitlistEntry;
 import vn.vnuis.library.repository.IotDeviceRepository;
 import vn.vnuis.library.repository.ReservationRepository;
 import vn.vnuis.library.repository.SeatRepository;
+import vn.vnuis.library.waitlist.WaitlistService;
 
 /**
  * On startup, rebuilds every {@code seat:state:{seat_code}} hash from PostgreSQL
@@ -45,6 +47,7 @@ public class SeatStateBootstrapper {
     private final IotDeviceRepository devices;
     private final ReconciliationJob reconciliation;
     private final SeatStateMachine stateMachine;
+    private final WaitlistService waitlist;
     private final MqttPahoMessageDrivenChannelAdapter mqttAdapter;
     private final SeatProperties props;
     private final AtomicBoolean ready = new AtomicBoolean(false);
@@ -52,8 +55,9 @@ public class SeatStateBootstrapper {
     public SeatStateBootstrapper(SeatCatalog catalog, SeatStateStore store, SeatTimerService timers,
                                  SeatRepository seats, ReservationRepository reservations, IotDeviceRepository devices,
                                  ReconciliationJob reconciliation, MqttPahoMessageDrivenChannelAdapter mqttAdapter,
-                                 SeatProperties props, SeatStateMachine stateMachine) {
+                                 SeatProperties props, SeatStateMachine stateMachine, WaitlistService waitlist) {
         this.stateMachine = stateMachine;
+        this.waitlist = waitlist;
         this.catalog = catalog;
         this.store = store;
         this.timers = timers;
@@ -112,6 +116,9 @@ public class SeatStateBootstrapper {
         Map<UUID, IotDevice> deviceBySeat = devices.findAll().stream()
                 .collect(Collectors.toMap(IotDevice::getSeatId, Function.identity()));
 
+        Map<UUID, WaitlistEntry> offerBySeat = waitlist.openOffers().stream()
+                .collect(Collectors.toMap(WaitlistEntry::getOfferedSeatId, Function.identity()));
+
         int repaired = 0;
         for (Seat seat : seats.findAll()) {
             SeatInfo info = catalog.require(seat.getSeatCode());
@@ -127,6 +134,8 @@ public class SeatStateBootstrapper {
                 repaired++;
             }
 
+            WaitlistEntry offer = status == SeatStatus.AVAILABLE ? offerBySeat.get(seat.getId()) : null;
+
             // Sensor facts survive in Redis across a backend restart; keep them if present.
             Optional<SeatState> previous = store.find(seat.getSeatCode());
             IotDevice device = deviceBySeat.get(seat.getId());
@@ -140,11 +149,19 @@ public class SeatStateBootstrapper {
                     open == null || open.getUserId() == null ? null : open.getUserId().toString(),
                     open == null ? null : open.getId().toString(),
                     device != null && device.getConnectivityStatus() == Connectivity.ONLINE,
-                    now));
+                    now,
+                    offer == null ? null : offer.getOfferExpiresAt()));
+            rearmOffer(offer, seat.getSeatCode(), now);
 
             rearmTimers(seat.getSeatCode(), status, open, awaySince, now);
         }
         return repaired;
+    }
+
+    private void rearmOffer(WaitlistEntry offer, String seatCode, Instant now) {
+        if (offer != null && offer.getOfferExpiresAt().isAfter(now) && !timers.offerExists(offer.getId())) {
+            timers.startOffer(offer.getId(), seatCode, Duration.between(now, offer.getOfferExpiresAt()));
+        } // overdue: handled by reconciliation right after the sync
     }
 
     private static SeatStatus deriveStatus(Seat seat, Reservation open) {

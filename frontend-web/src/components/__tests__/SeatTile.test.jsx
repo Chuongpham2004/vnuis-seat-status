@@ -7,7 +7,6 @@ const base = {
   zoneCode: 'A',
   status: 'AVAILABLE',
   deviceOnline: true,
-  simulatedDevice: false,
   hasPowerOutlet: true,
   seatType: 'SINGLE',
 }
@@ -16,7 +15,7 @@ describe('SeatTile', () => {
   it('labels the state with text, not colour alone', () => {
     render(<SeatTile seat={base} />)
     const btn = screen.getByRole('button')
-    expect(btn).toHaveAccessibleName(/A-01: Còn trống.*có ổ điện.*cảm biến thật ESP32/)
+    expect(btn).toHaveAccessibleName(/A-01: Còn trống.*có ổ điện/)
     expect(btn).toHaveClass('status-available')
     expect(btn).not.toHaveClass('offline')
   })

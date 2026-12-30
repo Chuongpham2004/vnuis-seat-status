@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ReservationCard from '../components/ReservationCard'
+import { WaitlistEntryCard } from '../components/WaitlistCard'
 import { useActiveReservation } from '../hooks/useActiveReservation'
+import { useWaitlist } from '../hooks/useWaitlist'
 import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration } from '../lib/format'
@@ -22,6 +24,7 @@ function CreditMeter({ score }) {
 export default function MyReservationsPage() {
   const { user } = useAuth()
   const { reservation, setReservation, reload, loading } = useActiveReservation()
+  const { entry: waiting, reload: reloadWaiting } = useWaitlist()
   const [liveSeat, setSeat] = useState(null)
   const [history, setHistory] = useState([])
   const [error, setError] = useState(null)
@@ -70,6 +73,16 @@ export default function MyReservationsPage() {
               onChange={(r) => {
                 if (r && (r.status === 'PENDING' || r.status === 'ACTIVE')) setReservation(r)
                 else reload()
+                loadHistory()
+              }}
+            />
+          ) : waiting ? (
+            <WaitlistEntryCard
+              entry={waiting}
+              onChange={reloadWaiting}
+              onBooked={(r) => {
+                setReservation(r)
+                reloadWaiting()
                 loadHistory()
               }}
             />

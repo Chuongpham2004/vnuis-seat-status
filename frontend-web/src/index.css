@@ -381,6 +381,7 @@ h3 {
   }
   .status-reserved,
   .status-occupied,
+  .status-offered,
   .status-away {
     color: var(--ink-primary);
     border-left: 5px solid var(--status-c);
@@ -388,6 +389,10 @@ h3 {
   }
   .status-reserved {
     --status-c: var(--warning);
+  }
+  /* Free, but held for somebody: the colour of a free seat in the style of a taken one. */
+  .status-offered {
+    --status-c: var(--good);
   }
   .status-occupied {
     --status-c: var(--critical);
@@ -397,6 +402,7 @@ h3 {
   }
   .swatch.status-reserved,
   .swatch.status-occupied,
+  .swatch.status-offered,
   .swatch.status-away {
     border-left-width: 4px;
   }

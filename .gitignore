@@ -3,7 +3,6 @@
 .env.local
 .env.*.local
 infra/.env
-iot-edge/include/config.h
 
 # Logs
 logs
@@ -33,9 +32,6 @@ venv/
 ai-service/models/*.joblib
 ai-service/data/*.csv
 face-service/models/
-
-# PlatformIO
-.pio/
 
 # Editors / OS
 .vscode/*

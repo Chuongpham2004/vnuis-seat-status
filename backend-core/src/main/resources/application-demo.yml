@@ -7,3 +7,5 @@ app:
     walkin-grace-seconds: ${WALKIN_GRACE_SECONDS:20}
     away-grace-seconds: ${AWAY_GRACE_SECONDS:10}
     reconcile-interval-ms: ${RECONCILE_INTERVAL_MS:10000}
+  waitlist:
+    offer-ttl-seconds: ${WAITLIST_OFFER_TTL_SECONDS:45}   # long enough for the face check

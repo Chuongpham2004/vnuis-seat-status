@@ -19,7 +19,17 @@ public final class Enums {
     public enum BookingSource {
         APP_MAP,
         AI_CHATBOT,
-        WALK_IN
+        WALK_IN,
+        /** Accepted waitlist offer; set by the server, never by the client. */
+        WAITLIST
+    }
+
+    public enum WaitlistStatus {
+        WAITING,
+        OFFERED,
+        FULFILLED,
+        EXPIRED,
+        CANCELLED
     }
 
     public enum Connectivity {

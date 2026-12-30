@@ -38,6 +38,7 @@ import vn.vnuis.library.security.JwtService;
         "app.seat.walkin-grace-seconds=2",
         "app.seat.away-grace-seconds=1",
         "app.seat.reconcile-interval-ms=2000",
+        "app.waitlist.offer-ttl-seconds=3", // for every context: cached ones keep consuming the same Redis and MQTT
 })
 public abstract class AbstractIntegrationTest {
 
@@ -156,7 +157,7 @@ public abstract class AbstractIntegrationTest {
         return UUID.fromString(json(response).get("id").asText());
     }
 
-    /** Publishes a debounced sensor reading exactly like the ESP32 / simulator does. */
+    /** Publishes a debounced sensor reading exactly like the simulator does. */
     protected void sensor(String seatCode, boolean present) {
         double distance = present ? 30.0 : 160.0;
         String zone = seatCode.substring(0, 1);

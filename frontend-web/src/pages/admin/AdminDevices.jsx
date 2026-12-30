@@ -53,7 +53,7 @@ function SimulatorPanel({ seatCode, onSeatCode, seatCodes }) {
         </span>
       </div>
       <p className="text-xs secondary">
-        Ghế A-01 là cảm biến ESP32 thật nên không điều khiển được ở đây. Chạy backend với profile <code>demo</code> để
+        Cả 60 cảm biến đều là mô phỏng. Chạy backend với profile <code>demo</code> để
         rút ngắn thời gian chờ (walk-in 20 s, tạm vắng 10 s, giải phóng 90 s).
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -128,10 +128,8 @@ export default function AdminDevices() {
     }
   }
 
-  const simCodes = useMemo(() => devices.filter((d) => d.simulated).map((d) => d.seatCode), [devices])
-  const shown = devices.filter((d) =>
-    filter === 'offline' ? !d.online : filter === 'real' ? !d.simulated : true,
-  )
+  const simCodes = useMemo(() => devices.map((d) => d.seatCode), [devices])
+  const shown = devices.filter((d) => filter !== 'offline' || !d.online)
   const onlineCount = devices.filter((d) => d.online).length
 
   return (
@@ -149,7 +147,6 @@ export default function AdminDevices() {
         {[
           ['all', 'Tất cả'],
           ['offline', 'Đang offline'],
-          ['real', 'Cảm biến thật'],
         ].map(([key, label]) => (
           <button key={key} className="btn btn-sm" aria-pressed={filter === key} style={filter === key ? { background: 'var(--seq-100)' } : undefined} onClick={() => setFilter(key)}>
             {label}
@@ -180,7 +177,6 @@ export default function AdminDevices() {
                 <tr key={d.deviceId}>
                   <td>
                     <span className="font-mono">{d.deviceId}</span>
-                    {!d.simulated && <span className="chip ml-2">📡 ESP32</span>}
                   </td>
                   <td className="font-semibold">{d.seatCode}</td>
                   <td>
@@ -198,11 +194,9 @@ export default function AdminDevices() {
                   <td>{seat?.lastDistanceCm != null ? `${seat.lastDistanceCm.toFixed(1)} cm` : '—'}</td>
                   <td>{formatDateTime(d.lastHeartbeat)}</td>
                   <td className="whitespace-nowrap">
-                    {d.simulated && (
-                      <button className="btn btn-sm mr-1" onClick={() => setSimSeat(d.seatCode)}>
-                        Điều khiển
-                      </button>
-                    )}
+                    <button className="btn btn-sm mr-1" onClick={() => setSimSeat(d.seatCode)}>
+                      Điều khiển
+                    </button>
                     {seat && seat.status !== 'AVAILABLE' && (
                       <button className="btn btn-sm btn-danger" onClick={() => release(d.seatCode)}>
                         Giải phóng

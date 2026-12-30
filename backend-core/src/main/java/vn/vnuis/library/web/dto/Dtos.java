@@ -13,6 +13,7 @@ import java.util.UUID;
 import vn.vnuis.library.domain.Enums.BookingSource;
 import vn.vnuis.library.domain.Enums.Role;
 import vn.vnuis.library.domain.Enums.SeatType;
+import vn.vnuis.library.domain.Enums.WaitlistStatus;
 import vn.vnuis.library.domain.IotDevice;
 import vn.vnuis.library.domain.Reservation;
 import vn.vnuis.library.domain.ReservationStatus;
@@ -52,7 +53,7 @@ public final class Dtos {
     public record SeatView(String seatCode, String zoneCode, SeatType seatType, boolean hasPowerOutlet,
                            boolean quietZone, int coordX, int coordY, SeatStatus status, boolean physicalOccupied,
                            Double lastDistanceCm, boolean deviceOnline, boolean simulatedDevice, String deviceId,
-                           Instant updatedAt) {
+                           Instant updatedAt, Instant offeredUntil) {
 
         public static SeatView of(SeatInfo info, SeatState state) {
             return new SeatView(info.seatCode(), info.zoneCode(), info.seatType(), info.hasPowerOutlet(),
@@ -62,7 +63,8 @@ public final class Dtos {
                     state == null ? null : state.lastDistanceCm(),
                     state != null && state.deviceOnline(),
                     info.simulatedDevice(), info.deviceId(),
-                    state == null ? null : state.stateUpdatedAt());
+                    state == null ? null : state.stateUpdatedAt(),
+                    state == null ? null : state.offeredUntil());
         }
     }
 
@@ -91,6 +93,18 @@ public final class Dtos {
     }
 
     public record AiReserveRequest(@NotBlank String seatCode, String faceToken) {
+    }
+
+    // ---------------- waitlist ----------------
+
+    /** Criteria; null (or false for the booleans) means "any". */
+    public record JoinWaitlistRequest(String zoneCode, Boolean quietZone, Boolean powerOutlet, SeatType seatType) {
+    }
+
+    /** {@code position} is 1-based and null while an offer is open. */
+    public record WaitlistView(UUID id, WaitlistStatus status, String zoneCode, Boolean quietZone, Boolean powerOutlet,
+                               SeatType seatType, Instant joinedAt, Long position, long waitingTotal,
+                               String offeredSeatCode, Instant offerExpiresAt, int missedOffers) {
     }
 
     // ---------------- face verification ----------------

@@ -2,6 +2,7 @@ package vn.vnuis.library.seat;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,18 +16,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.vnuis.library.config.CreditProperties;
 import vn.vnuis.library.config.SeatProperties;
+import vn.vnuis.library.credit.BookingRules;
+import vn.vnuis.library.credit.BookingRules.Eligible;
 import vn.vnuis.library.credit.CreditService;
 import vn.vnuis.library.credit.CreditService.CreditChange;
 import vn.vnuis.library.domain.Enums.BookingSource;
+import vn.vnuis.library.domain.Enums.WaitlistStatus;
 import vn.vnuis.library.domain.Reservation;
 import vn.vnuis.library.domain.ReservationStatus;
 import vn.vnuis.library.domain.SeatStatus;
-import vn.vnuis.library.domain.User;
+import vn.vnuis.library.domain.WaitlistEntry;
 import vn.vnuis.library.error.ApiException;
 import vn.vnuis.library.realtime.SeatEventBroadcaster;
 import vn.vnuis.library.repository.ReservationRepository;
 import vn.vnuis.library.repository.SeatRepository;
-import vn.vnuis.library.repository.UserRepository;
+import vn.vnuis.library.waitlist.WaitlistService;
 
 /**
  * The 4-state seat machine (AVAILABLE / RESERVED / OCCUPIED / AWAY).
@@ -57,16 +61,17 @@ public class SeatStateMachine {
     private final TransactionTemplate tx;
     private final SeatRepository seats;
     private final ReservationRepository reservations;
-    private final UserRepository users;
+    private final BookingRules rules;
     private final CreditService credit;
     private final SeatEventBroadcaster broadcaster;
     private final SeatProperties props;
     private final CreditProperties creditProps;
+    private final WaitlistService waitlist;
 
     public SeatStateMachine(SeatCatalog catalog, SeatStateStore store, SeatTimerService timers, SeatLockService locks,
                             TransactionTemplate tx, SeatRepository seats, ReservationRepository reservations,
-                            UserRepository users, CreditService credit, SeatEventBroadcaster broadcaster,
-                            SeatProperties props, CreditProperties creditProps) {
+                            BookingRules rules, CreditService credit, SeatEventBroadcaster broadcaster,
+                            SeatProperties props, CreditProperties creditProps, WaitlistService waitlist) {
         this.catalog = catalog;
         this.store = store;
         this.timers = timers;
@@ -74,24 +79,29 @@ public class SeatStateMachine {
         this.tx = tx;
         this.seats = seats;
         this.reservations = reservations;
-        this.users = users;
+        this.rules = rules;
         this.credit = credit;
         this.broadcaster = broadcaster;
         this.props = props;
         this.creditProps = creditProps;
+        this.waitlist = waitlist;
     }
 
     // =====================================================================
     // User commands
     // =====================================================================
 
-    /** AVAILABLE -> RESERVED. Losing a lock race means someone else is taking the seat: 409 immediately. */
+    /**
+     * AVAILABLE -> RESERVED. Losing a lock race means someone else is taking the seat: 409 immediately.
+     * A seat on offer can only be booked by its invited student, which accepts the waitlist offer.
+     */
     public Reservation reserve(UUID userId, String seatCode, BookingSource source) {
-        if (source == BookingSource.WALK_IN) {
-            throw ApiException.badRequest("INVALID_SOURCE", "Walk-ins are detected by the seat sensor");
+        if (source == BookingSource.WALK_IN || source == BookingSource.WAITLIST) {
+            throw ApiException.badRequest("INVALID_SOURCE", "Source " + source + " is set by the server only");
         }
         SeatInfo seat = catalog.require(seatCode);
-        return locks.withLock(seat.seatCode(), 0, () -> {
+        UUID[] otherOffer = new UUID[1];
+        Reservation booked = locks.withLock(seat.seatCode(), 0, () -> {
             SeatState state = store.require(seat.seatCode());
             if (state.status() != SeatStatus.AVAILABLE) {
                 throw ApiException.conflict("SEAT_NOT_AVAILABLE",
@@ -100,35 +110,35 @@ public class SeatStateMachine {
             Instant now = Instant.now();
             Instant expireAt = now.plus(props.reservationTtl());
             CreditChange[] probation = new CreditChange[1];
+            WaitlistService.Closed[] waitEnd = new WaitlistService.Closed[1];
             Reservation saved = inTx(() -> {
-                // An expired ban below 60 is reset to 60 first, so the student can book again.
-                probation[0] = credit.resetProbationIfDue(userId).orElse(null);
-                User user = users.findById(userId)
-                        .orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "User not found"));
-                if (user.isBannedAt(now)) {
-                    throw ApiException.forbidden("USER_BANNED",
-                            "Advance booking is suspended until " + user.getBannedUntil());
+                Eligible eligible = rules.requireCanBook(userId, now);
+                probation[0] = eligible.probation();
+                if (waitlist.invitedTo(seat.seatId()).filter(invited -> !invited.equals(userId)).isPresent()) {
+                    throw ApiException.conflict("SEAT_OFFERED",
+                            "Seat " + seat.seatCode() + " is being offered to a student on the waitlist");
                 }
-                if (user.getCreditScore() < creditProps.minToBook()) {
-                    throw ApiException.forbidden("INSUFFICIENT_CREDIT", "Credit score " + user.getCreditScore()
-                            + " is below the minimum of " + creditProps.minToBook());
-                }
-                if (reservations.existsByUserIdAndStatusIn(userId, ReservationStatus.OPEN)) {
-                    throw ApiException.conflict("USER_HAS_ACTIVE_RESERVATION",
-                            "You already have an open reservation");
-                }
+                waitEnd[0] = waitlist.closeForBooking(userId, seat.seatId(), now).orElse(null);
+                boolean accepted = waitEnd[0] != null && waitEnd[0].fulfilled();
                 setSeatRow(seat, state.status(), SeatStatus.RESERVED, null, now);
-                return reservations.saveAndFlush(Reservation.pending(userId, seat.seatId(), source, now, expireAt));
+                return reservations.saveAndFlush(Reservation.pending(userId, seat.seatId(),
+                        accepted ? BookingSource.WAITLIST : source, now, expireAt));
             });
+            if (waitEnd[0] != null) {
+                timers.cancelOffer(waitEnd[0].entryId());
+                otherOffer[0] = waitEnd[0].fulfilled() ? null : waitEnd[0].offeredSeatId();
+            }
             timers.startReservationExpiry(saved.getId(), seat.seatCode(), props.reservationTtl());
             publish(state.withStatus(SeatStatus.RESERVED, userId, saved.getId()));
             notifyCredit(probation[0]);
             broadcaster.notifyUser(userId, "RESERVATION_CREATED",
                     "Seat " + seat.seatCode() + " is held for you until " + expireAt,
                     data("reservationId", saved.getId(), "seatCode", seat.seatCode(), "expireAt", expireAt));
-            log.info("RESERVED {} by {} via {} (reservation {})", seat.seatCode(), userId, source, saved.getId());
+            log.info("RESERVED {} by {} via {} (reservation {})", seat.seatCode(), userId, saved.getBookingSource(), saved.getId());
             return saved;
         });
+        releaseOffer(otherOffer[0], null); // after our own lock is gone: never hold two seat locks
+        return booked;
     }
 
     /** Dual check-in: RESERVED -> OCCUPIED only if the QR token matches AND the sensor sees someone. */
@@ -194,7 +204,7 @@ public class SeatStateMachine {
             timers.cancelSeatTimers(seat.seatCode());
             SeatState released = state.withStatus(SeatStatus.AVAILABLE, null, null);
             publish(released);
-            startIdleTimers(released);
+            onSeatReleased(released);
             broadcaster.notifyUser(userId, "CHECKED_OUT", "Checked out of seat " + seat.seatCode(),
                     data("reservationId", reservationId, "seatCode", seat.seatCode()));
             notifyCredit(change[0]);
@@ -224,7 +234,7 @@ public class SeatStateMachine {
             timers.cancelReservationExpiry(reservationId);
             SeatState released = state.withStatus(SeatStatus.AVAILABLE, null, null);
             publish(released);
-            startIdleTimers(released);
+            onSeatReleased(released);
             log.info("AVAILABLE {} - reservation {} cancelled", seat.seatCode(), reservationId);
             return saved;
         });
@@ -242,6 +252,7 @@ public class SeatStateMachine {
                     r.setStatus(ReservationStatus.CANCELLED);
                     r.setCheckOutAt(now);
                 });
+                waitlist.withdrawOffer(seat.seatId()).map(WaitlistEntry::getId).ifPresent(timers::cancelOffer);
                 seats.updateStatus(seat.seatId(), SeatStatus.AVAILABLE, null, now);
                 return open.map(Reservation::getId);
             });
@@ -249,7 +260,7 @@ public class SeatStateMachine {
             timers.cancelSeatTimers(seat.seatCode());
             SeatState released = state.withStatus(SeatStatus.AVAILABLE, null, null);
             publish(released);
-            startIdleTimers(released);
+            onSeatReleased(released);
             broadcaster.notifyUser(state.currentUserUuid(), "SEAT_RELEASED_BY_ADMIN",
                     "Seat " + seat.seatCode() + " was released by the library staff", data("seatCode", seat.seatCode()));
             log.info("AVAILABLE {} - force released by admin", seat.seatCode());
@@ -301,6 +312,10 @@ public class SeatStateMachine {
         }
         if (changed) {
             broadcaster.seatChanged(state);
+            if (!present) {
+                // Typical check-out: the seat is released while its student still sits on it, then they leave.
+                offerSeat(seatCode);
+            }
         }
     }
 
@@ -336,8 +351,10 @@ public class SeatStateMachine {
             }
             Instant now = Instant.now();
             Reservation walkIn;
+            WaitlistEntry[] displaced = new WaitlistEntry[1];
             try {
                 walkIn = inTx(() -> {
+                    displaced[0] = waitlist.withdrawOffer(seat.seatId()).orElse(null);
                     setSeatRow(seat, SeatStatus.AVAILABLE, SeatStatus.OCCUPIED, null, now);
                     return reservations.saveAndFlush(Reservation.walkIn(seat.seatId(), now));
                 });
@@ -346,6 +363,7 @@ public class SeatStateMachine {
                 return;
             }
             publish(state.withStatus(SeatStatus.OCCUPIED, null, walkIn.getId()));
+            notifyOfferLost(displaced[0], seatCode);
             log.info("OCCUPIED {} - walk-in detected (reservation {})", seatCode, walkIn.getId());
         });
     }
@@ -369,6 +387,7 @@ public class SeatStateMachine {
         timers.cancelWalkin(seatCode);
         timers.cancelAwayPending(seatCode);
         markAway(seatCode, true);
+        withdrawOffer(seatCode); // nobody can check in without the sensor
     }
 
     private void markAway(String seatCode, boolean deviceOffline) {
@@ -416,7 +435,7 @@ public class SeatStateMachine {
             timers.cancelSeatTimers(seatCode);
             SeatState next = state.withStatus(SeatStatus.AVAILABLE, null, null);
             publish(next);
-            startIdleTimers(next);
+            onSeatReleased(next);
             broadcaster.notifyUser(state.currentUserUuid(), "AUTO_RELEASED",
                     "Seat " + seatCode + " was released because you were away too long",
                     data("seatCode", seatCode, "reservationId", released.map(Reservation::getId).orElse(null)));
@@ -452,7 +471,7 @@ public class SeatStateMachine {
             SeatState state = store.require(seat.seatCode());
             SeatState next = state.withStatus(SeatStatus.AVAILABLE, null, null);
             publish(next);
-            startIdleTimers(next);
+            onSeatReleased(next);
             broadcaster.notifyUser(outcome.userId(), "RESERVATION_EXPIRED",
                     "You did not check in at seat " + seat.seatCode() + " in time",
                     data("reservationId", reservationId, "seatCode", seat.seatCode()));
@@ -461,6 +480,109 @@ public class SeatStateMachine {
                     change == null ? "" : " (credit " + change.appliedDelta() + " -> " + change.balance()
                             + (change.banStarted() ? ", banned until " + change.bannedUntil() : "") + ")");
         });
+    }
+
+    // =====================================================================
+    // Waitlist offers (the seat stays AVAILABLE, held by offeredUntil + the OFFERED row)
+    // =====================================================================
+
+    /** The invited student did not answer in time: next student, or everybody. */
+    public void onWaitlistOfferExpired(UUID entryId) {
+        Optional<WaitlistEntry> missed = inTx(() -> waitlist.missOffer(entryId, Instant.now()));
+        if (missed.isEmpty()) {
+            return;
+        }
+        WaitlistEntry entry = missed.get();
+        timers.cancelOffer(entryId);
+        boolean out = entry.getStatus() != WaitlistStatus.WAITING;
+        broadcaster.notifyUser(entry.getUserId(), "WAITLIST_OFFER_EXPIRED", out
+                        ? "You missed your last seat offer and left the waitlist"
+                        : "You missed a seat offer and moved to the back of the waitlist",
+                data("entryId", entryId, "stillWaiting", !out));
+        log.info("Waitlist entry {} missed its offer ({} so far){}", entryId, entry.getMissedOffers(), out ? ", closed" : "");
+        releaseOffer(entry.getLastOfferedSeatId(), entry.getUserId());
+    }
+
+    public void leaveWaitlist(UUID userId) {
+        waitlist.leave(userId).ifPresent(closed -> {
+            timers.cancelOffer(closed.entryId());
+            releaseOffer(closed.offeredSeatId(), null);
+        });
+    }
+
+    /** Safety net: offers every free seat somebody waits for (missed events, sensors back online, ended bans). */
+    public void offerFreeSeats() {
+        for (SeatState s : store.findAll(catalog.all().stream().map(SeatInfo::seatCode).toList()).values()) {
+            if (s.isFree()) {
+                offerSeat(s.seatCode());
+            }
+        }
+    }
+
+    /** Offers the seat if it is free and somebody waits for one like it. */
+    private void offerSeat(String seatCode) {
+        SeatInfo seat = catalog.require(seatCode);
+        if (waitlist.someoneWaitsFor(seat)) {
+            locks.withLock(seatCode, props.lockWaitMillis(), () -> offerNext(seat, store.require(seatCode), null));
+        }
+    }
+
+    /** Ends the hold of an offer that is already closed in PostgreSQL and passes the seat on. */
+    private void releaseOffer(UUID seatId, UUID skipUserId) {
+        if (seatId == null) {
+            return;
+        }
+        SeatInfo seat = catalog.requireById(seatId);
+        locks.withLock(seat.seatCode(), props.lockWaitMillis(), () -> {
+            SeatState state = store.require(seat.seatCode());
+            if (state.offeredUntil() == null || waitlist.invitedTo(seatId).isPresent()) {
+                return; // booked or offered again meanwhile
+            }
+            SeatState open = state.withOffer(null);
+            publish(open);
+            offerNext(seat, open, skipUserId);
+        });
+    }
+
+    private void withdrawOffer(String seatCode) {
+        SeatInfo seat = catalog.require(seatCode);
+        if (waitlist.invitedTo(seat.seatId()).isEmpty()) {
+            return;
+        }
+        locks.withLock(seatCode, props.lockWaitMillis(), () -> {
+            Optional<WaitlistEntry> entry = inTx(() -> waitlist.withdrawOffer(seat.seatId()));
+            if (entry.isPresent()) {
+                publish(store.require(seatCode).withOffer(null));
+                notifyOfferLost(entry.get(), seatCode);
+            }
+        });
+    }
+
+    /** Caller holds the seat lock. */
+    private void offerNext(SeatInfo seat, SeatState state, UUID skipUserId) {
+        if (!state.isFree()) {
+            return;
+        }
+        Instant now = Instant.now();
+        inTx(() -> waitlist.offerNext(seat, skipUserId, now)).ifPresent(entry -> {
+            Instant until = entry.getOfferExpiresAt();
+            timers.startOffer(entry.getId(), seat.seatCode(), Duration.between(now, until));
+            publish(state.withOffer(until));
+            broadcaster.notifyUser(entry.getUserId(), "WAITLIST_OFFER",
+                    "Seat " + seat.seatCode() + " is free and held for you until " + until,
+                    data("entryId", entry.getId(), "seatCode", seat.seatCode(), "offerExpiresAt", until));
+            log.info("Seat {} offered to {} until {}", seat.seatCode(), entry.getUserId(), until);
+        });
+    }
+
+    private void notifyOfferLost(WaitlistEntry entry, String seatCode) {
+        if (entry == null) {
+            return;
+        }
+        timers.cancelOffer(entry.getId());
+        broadcaster.notifyUser(entry.getUserId(), "WAITLIST_OFFER_LOST",
+                "Seat " + seatCode + " is no longer available; you keep your place in the waitlist",
+                data("entryId", entry.getId(), "seatCode", seatCode));
     }
 
     // =====================================================================
@@ -485,10 +607,15 @@ public class SeatStateMachine {
         broadcaster.seatChanged(next);
     }
 
-    /** A freshly released seat that still detects someone starts the walk-in grace period. */
-    private void startIdleTimers(SeatState state) {
-        if (state.status() == SeatStatus.AVAILABLE && state.physicalOccupied()) {
+    /**
+     * Still inside the seat lock, so nobody can slip in between the release and the offer. A seat that
+     * still detects someone starts the walk-in grace period instead, and is offered when they leave.
+     */
+    private void onSeatReleased(SeatState state) {
+        if (state.physicalOccupied()) {
             timers.startWalkinIfAbsent(state.seatCode(), props.walkinGrace());
+        } else {
+            offerNext(catalog.require(state.seatCode()), state, null);
         }
     }
 

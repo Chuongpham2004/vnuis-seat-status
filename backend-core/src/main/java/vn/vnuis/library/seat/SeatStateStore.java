@@ -17,7 +17,7 @@ import vn.vnuis.library.domain.SeatStatus;
 /**
  * Reads/writes the Redis hash {@code seat:state:{seat_code}}:
  * {@code seatId, zoneCode, status, physicalOccupied ("0"|"1"), lastDistanceCm,
- * currentUserId, currentReservationId, deviceOnline ("0"|"1"), stateUpdatedAt}.
+ * currentUserId, currentReservationId, deviceOnline ("0"|"1"), stateUpdatedAt, offeredUntil}.
  * Empty strings stand for null.
  */
 @Component
@@ -34,6 +34,8 @@ public class SeatStateStore {
     static final String F_RESERVATION = "currentReservationId";
     static final String F_ONLINE = "deviceOnline";
     static final String F_UPDATED = "stateUpdatedAt";
+
+    static final String F_OFFERED = "offeredUntil";
 
     private final StringRedisTemplate redis;
 
@@ -105,6 +107,7 @@ public class SeatStateStore {
         m.put(F_RESERVATION, nz(s.currentReservationId()));
         m.put(F_ONLINE, s.deviceOnline() ? "1" : "0");
         m.put(F_UPDATED, s.stateUpdatedAt() == null ? Instant.now().toString() : s.stateUpdatedAt().toString());
+        m.put(F_OFFERED, s.offeredUntil() == null ? "" : s.offeredUntil().toString());
         return m;
     }
 
@@ -112,6 +115,7 @@ public class SeatStateStore {
         String distance = str(m, F_DISTANCE);
         String updated = str(m, F_UPDATED);
         String status = str(m, F_STATUS);
+        String offered = str(m, F_OFFERED);
         return new SeatState(
                 str(m, F_SEAT_ID),
                 seatCode,
@@ -122,7 +126,8 @@ public class SeatStateStore {
                 str(m, F_USER),
                 str(m, F_RESERVATION),
                 "1".equals(str(m, F_ONLINE)),
-                updated == null ? null : Instant.parse(updated));
+                updated == null ? null : Instant.parse(updated),
+                offered == null ? null : Instant.parse(offered));
     }
 
     private static String str(Map<Object, Object> m, String field) {

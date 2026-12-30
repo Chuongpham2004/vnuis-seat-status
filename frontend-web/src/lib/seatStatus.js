@@ -10,6 +10,13 @@ export const SEAT_STATUS = {
 
 export const SEAT_STATUS_ORDER = ['AVAILABLE', 'RESERVED', 'OCCUPIED', 'AWAY']
 
+/** An AVAILABLE seat held for an invited student. Not a backend status: see seat.offeredUntil. */
+export const OFFERED_META = { label: 'Đang mời hàng chờ', short: 'Mời', icon: '⏳', className: 'status-offered' }
+
+export function seatMeta(seat) {
+  return seat.status === 'AVAILABLE' && seat.offeredUntil ? OFFERED_META : seatStatusMeta(seat.status)
+}
+
 export function seatStatusMeta(status) {
   return SEAT_STATUS[status] || { label: status || '—', short: status || '—', icon: '?', className: '' }
 }
@@ -27,6 +34,7 @@ export const BOOKING_SOURCE = {
   APP_MAP: 'Bản đồ',
   AI_CHATBOT: 'Trợ lý AI',
   WALK_IN: 'Ngồi trực tiếp',
+  WAITLIST: 'Hàng chờ',
 }
 
 export const SEAT_TYPE = {

@@ -22,12 +22,12 @@ Auth: `Authorization: Bearer <accessToken>` from `POST /auth/login`. 🔓 = publ
 | GET 🔓 | `/seats/{seatCode}` | `SeatView` |
 | GET 🔓 | `/seats/recommendations?zonePreference=&isQuietZone=&hasPowerOutlet=&seatType=&limit=5` | ranked AVAILABLE seats with `score` and `reasons` |
 
-`SeatView` = `{seatCode, zoneCode, seatType, hasPowerOutlet, quietZone, coordX, coordY, status, physicalOccupied, lastDistanceCm, deviceOnline, simulatedDevice, deviceId, updatedAt}`.
+`SeatView` = `{seatCode, zoneCode, seatType, hasPowerOutlet, quietZone, coordX, coordY, status, physicalOccupied, lastDistanceCm, deviceOnline, simulatedDevice, deviceId, updatedAt, offeredUntil?}`.
 
 ## Reservations
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| POST | `/reservations` `{"seatCode":"A-05","source":"APP_MAP","faceToken":"..."}` | 201 `ReservationView` (PENDING) | 409 `SEAT_NOT_AVAILABLE` / `SEAT_BUSY` / `USER_HAS_ACTIVE_RESERVATION`, 403 `USER_BANNED` / `INSUFFICIENT_CREDIT` / `FACE_VERIFICATION_REQUIRED` |
+| POST | `/reservations` `{"seatCode":"A-05","source":"APP_MAP","faceToken":"..."}` | 201 `ReservationView` (PENDING) | 409 `SEAT_NOT_AVAILABLE` / `SEAT_OFFERED` / `SEAT_BUSY` / `USER_HAS_ACTIVE_RESERVATION`, 403 `USER_BANNED` / `INSUFFICIENT_CREDIT` / `FACE_VERIFICATION_REQUIRED` |
 | GET | `/reservations/me/active` | 200 `ReservationView`, or 204 | |
 | GET | `/reservations/me?limit=20` | history | |
 | POST | `/reservations/{id}/check-in` `{"qrCodeToken":"..."}` | 200 (ACTIVE, seat OCCUPIED) | 400 `INVALID_QR_CODE`, 409 `NO_PHYSICAL_PRESENCE`, 410 `RESERVATION_EXPIRED` |
@@ -38,6 +38,25 @@ Auth: `Authorization: Bearer <accessToken>` from `POST /auth/login`. 🔓 = publ
 
 `faceToken` is required while `app.face.enabled` (env `FACE_VERIFY_ENABLED`, on in docker-compose): it comes from
 `POST /face/verify`, is valid 120 s, belongs to one student and is spent by one booking.
+
+## Waitlist
+When no suitable seat is free a student queues with criteria. A released seat is then held for the first matching
+student for `offer-ttl-seconds`; they accept it with a normal `POST /reservations` (face check included), and the
+reservation gets `bookingSource: WAITLIST`.
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| POST | `/waitlist/me` `{"zoneCode":"A","quietZone":true,"powerOutlet":true,"seatType":"SINGLE"}` (all optional) | 201 `WaitlistView` | 400 `NO_SUCH_SEAT`, 409 `MATCHING_SEAT_AVAILABLE` / `ALREADY_WAITING` / `USER_HAS_ACTIVE_RESERVATION` / `FACE_NOT_ENROLLED`, 403 `USER_BANNED` / `INSUFFICIENT_CREDIT` |
+| GET | `/waitlist/me` | 200 `WaitlistView`, or 204 | |
+| DELETE | `/waitlist/me` | 204; a seat on offer goes to the next student | |
+
+`WaitlistView` = `{id, status: WAITING|OFFERED, zoneCode, quietZone, powerOutlet, seatType, joinedAt, position, waitingTotal, offeredSeatCode, offerExpiresAt, missedOffers}`.
+
+- **Order:** join time minus a head start of up to 5 minutes for a full credit score (0 at 60).
+- **Unanswered offer:** no credit penalty; back of the queue, and out after the 2nd miss.
+- **Walk-in on an offered seat, or its sensor dies:** the offer is withdrawn and the student keeps their place.
+- While a seat is on offer its `SeatView` is `AVAILABLE` with `offeredUntil` set, zone counters count it as reserved,
+  and anyone else booking it gets 409 `SEAT_OFFERED`.
 
 ## Face verification (before every booking)
 Detection YOLOv8n-face → 106 landmarks → ArcFace (MobileFaceNet) embedding in **face-service**; backend-core keeps the
@@ -90,7 +109,7 @@ Endpoint `ws://localhost:8080/ws` (SockJS: `/ws-sockjs`). Send `Authorization: B
 | `/topic/seats` | `SeatView` on every change |
 | `/topic/zones/{zoneCode}/occupancy` | zone counters (same shape as `/zones` items) |
 | `/topic/devices` 🛡 | device view on ONLINE/OFFLINE |
-| `/user/queue/notifications` | `{type, message, data, at}`; types: `RESERVATION_CREATED`, `CHECKED_IN`, `CHECKED_OUT`, `RESERVATION_EXPIRED`, `AWAY_STARTED`, `RETURNED`, `AUTO_RELEASED`, `CREDIT_CHANGED`, `SEAT_RELEASED_BY_ADMIN` |
+| `/user/queue/notifications` | `{type, message, data, at}`; types: `RESERVATION_CREATED`, `CHECKED_IN`, `CHECKED_OUT`, `RESERVATION_EXPIRED`, `AWAY_STARTED`, `RETURNED`, `AUTO_RELEASED`, `CREDIT_CHANGED`, `SEAT_RELEASED_BY_ADMIN`, `WAITLIST_OFFER`, `WAITLIST_OFFER_EXPIRED`, `WAITLIST_OFFER_LOST`, `WAITLIST_CLOSED` |
 
 ## Timers (`app.seat.*`, env vars in brackets)
 | Property | Default | Demo profile |
@@ -99,3 +118,4 @@ Endpoint `ws://localhost:8080/ws` (SockJS: `/ws-sockjs`). Send `Authorization: B
 | `away-ttl-seconds` (`AWAY_TTL_SECONDS`) | 1800 | 90 |
 | `walkin-grace-seconds` (`WALKIN_GRACE_SECONDS`) | 120 | 20 |
 | `away-grace-seconds` (`AWAY_GRACE_SECONDS`) | 60 | 10 |
+| `app.waitlist.offer-ttl-seconds` (`WAITLIST_OFFER_TTL_SECONDS`) | 120 | 45 |

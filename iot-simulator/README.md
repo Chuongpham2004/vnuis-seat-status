@@ -1,12 +1,12 @@
-# iot-simulator: 59 virtual seat nodes
+# iot-simulator: 60 virtual seat nodes
 
-Each virtual seat is its own MQTT client and publishes exactly what the ESP32 firmware does (`docs/mqtt-contract.md`):
+Each virtual seat is its own MQTT client and publishes what an ESP32 + HC-SR04 sensor node would (`docs/mqtt-contract.md`):
 
 - a retained `ONLINE` status on connect,
 - a retained `OFFLINE` **Last Will**, published by the broker if the client drops,
 - telemetry on every change plus a heartbeat every 30 s.
 
-It manages `A-02..A-20`, `B-01..B-20` and `C-01..C-20`. `A-01` is the physical ESP32 and is skipped. The seat list comes from `GET /api/v1/seats` (seats whose device is simulated), or from the built-in layout when the backend is not running.
+The project has no physical IoT hardware: the simulator plays all 60 seats (`A-01..A-20`, `B-01..B-20`, `C-01..C-20`). The seat list comes from `GET /api/v1/seats`, or from the built-in layout when the backend is not running.
 
 ## Run
 
@@ -20,9 +20,7 @@ python -m simulator run -i --speed 60        # + interactive console; 1 simulate
 python -m simulator run --mode manual        # nobody moves unless you say so
 ```
 
-**No ESP32 at hand?** Set `SIMULATE_ESP32=true` and the simulator also plays `A-01` (device `ESP32-A01`), so all 60 seats are live.
-
-Settings come from env vars (or `.env`): `MQTT_HOST`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASSWORD`, `BACKEND_URL`, `SIM_SEATS`, `SIMULATE_ESP32`, `MODE`, `SPEED`, `START_HOUR`, `CONTROL_PORT`. The defaults match `infra/docker-compose.yml`.
+Settings come from env vars (or `.env`): `MQTT_HOST`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASSWORD`, `BACKEND_URL`, `SIM_SEATS`, `MODE`, `SPEED`, `START_HOUR`, `CONTROL_PORT`. The defaults match `infra/docker-compose.yml`.
 
 ## Modes
 

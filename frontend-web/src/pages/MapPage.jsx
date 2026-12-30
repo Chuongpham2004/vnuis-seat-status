@@ -6,12 +6,14 @@ import ReservationCard from '../components/ReservationCard'
 import SeatDetail from '../components/SeatDetail'
 import SeatTile from '../components/SeatTile'
 import StatusLegend from '../components/StatusLegend'
+import { JoinWaitlist, WaitlistEntryCard } from '../components/WaitlistCard'
 import ZoneBar from '../components/ZoneBar'
 import { useActiveReservation } from '../hooks/useActiveReservation'
 import { useLiveSeats } from '../hooks/useLiveSeats'
+import { useWaitlist } from '../hooks/useWaitlist'
 import { errorMessage } from '../lib/errors'
 import { formatPercent } from '../lib/format'
-import { filterSeats, seatGrid } from '../lib/seats'
+import { filterSeats, isOffered, seatGrid } from '../lib/seats'
 
 function Toggle({ checked, onChange, children }) {
   return (
@@ -88,6 +90,7 @@ export default function MapPage() {
   const { user, isAdmin } = useAuth()
   const { zones, seats, seatsByCode, loading, error } = useLiveSeats()
   const { reservation, setReservation, reload } = useActiveReservation()
+  const { entry: waiting, setEntry: setWaiting, reload: reloadWaiting } = useWaitlist()
   const [searchParams] = useSearchParams()
   // ?seat=A-05 reopens a seat, e.g. after the face enrolment that interrupted its booking
   const [selectedCode, setSelectedCode] = useState(() => searchParams.get('seat'))
@@ -97,7 +100,10 @@ export default function MapPage() {
 
   const counts = useMemo(() => {
     const c = {}
-    for (const s of seats) c[s.status] = (c[s.status] || 0) + 1
+    for (const s of seats) {
+      const key = isOffered(s) ? 'OFFERED' : s.status
+      c[key] = (c[key] || 0) + 1
+    }
     return c
   }, [seats])
 
@@ -176,6 +182,27 @@ export default function MapPage() {
             onChange={(r) => (r && (r.status === 'PENDING' || r.status === 'ACTIVE') ? setReservation(r) : reload())}
           />
         )}
+        {waiting && !reservation && (
+          <WaitlistEntryCard
+            entry={waiting}
+            onChange={reloadWaiting}
+            onBooked={(r) => {
+              setReservation(r)
+              setWaiting(null)
+            }}
+          />
+        )}
+        {!isAdmin && user?.canBook && !reservation && !waiting && (
+          <JoinWaitlist
+            criteria={{
+              zoneCode: zoneFilter || undefined,
+              powerOutlet: filters.power || undefined,
+              seatType: filters.type || undefined,
+            }}
+            seats={seats}
+            onJoined={setWaiting}
+          />
+        )}
         {!isAdmin && user && !reservation && (
           <Recommendations filters={filters} zone={zoneFilter} onPick={(s) => setSelectedCode(s.seatCode)} />
         )}
@@ -221,7 +248,11 @@ export default function MapPage() {
             <SeatDetail
               seat={selected}
               activeReservation={reservation}
-              onBooked={(r) => setReservation(r)}
+              invited={waiting?.offeredSeatCode === selected.seatCode}
+              onBooked={(r) => {
+                setReservation(r)
+                setWaiting(null) // any booking ends the wait
+              }}
               onClose={() => setSelectedCode(null)}
             />
           </div>

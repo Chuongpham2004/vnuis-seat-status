@@ -2,7 +2,7 @@
 
 **Nền tảng thông minh quản lý và đặt chỗ không gian tự học dựa trên IoT và AI dự báo lưu lượng**
 
-Graduation capstone: real-time library seat monitoring (ESP32 + HC-SR04 and a multi-seat simulator over MQTT), booking with dual check-in, credit scores, AI occupancy forecasting, and an LLM assistant that can find and book seats.
+Graduation capstone: real-time library seat monitoring (simulated IoT seat sensors over MQTT, no physical hardware), booking with dual check-in, credit scores, AI occupancy forecasting, and an LLM assistant that can find and book seats.
 
 ## Repository layout
 
@@ -10,8 +10,7 @@ Graduation capstone: real-time library seat monitoring (ESP32 + HC-SR04 and a mu
 |---|---|---|
 | `infra/` | Docker Compose: PostgreSQL 16, Redis 7 (expiry events), EMQX 5 | ✅ Phase 1 |
 | `backend-core/` | Spring Boot 3 / Java 25 — seat state machine, booking, MQTT, WebSocket. Flyway migrations live in `src/main/resources/db/migration` | ✅ Phase 2 |
-| `iot-edge/` | ESP32 + HC-SR04 firmware (PlatformIO) for seat A-01: see [iot-edge/README.md](iot-edge/README.md) | ✅ Phase 3 |
-| `iot-simulator/` | 59 virtual seats over MQTT, ambient waves + demo CLI/HTTP control: see [iot-simulator/README.md](iot-simulator/README.md) | ✅ Phase 3 |
+| `iot-simulator/` | 60 virtual seat sensors over MQTT, ambient waves + demo CLI/HTTP control: see [iot-simulator/README.md](iot-simulator/README.md) | ✅ Phase 3 |
 | `ai-service/` | FastAPI: synthetic history, LightGBM vs. moving-average forecast (MAE/RMSE/MAPE/R²), tool-calling assistant (Claude/OpenAI/Gemini/Ollama or the built-in deterministic engine): see [ai-service/README.md](ai-service/README.md) | ✅ Phase 4 |
 | `face-service/` | FastAPI + ONNX Runtime: YOLOv8n-face detection, ArcFace embedding and head-turn liveness for the face check before each booking: see [face-service/README.md](face-service/README.md) | ✅ Phase 6 |
 | `frontend-web/` | React 19 (Vite) + Tailwind 4 + STOMP — live seat map, booking & QR check-in, forecasts, AI assistant, admin dashboard / devices / credit / QR / model metrics: see [frontend-web/README.md](frontend-web/README.md) | ✅ Phase 5 |
@@ -38,7 +37,7 @@ On Windows you can use `./scripts/dev.ps1 up` and `./scripts/dev.ps1 migrate` (o
 
 Seeded accounts (password `Password@123`): `ADMIN001` (admin), `SV001`–`SV005` (students; `SV005` starts at 65 credit to demo the ban rule).
 
-Seed data: zones A (quiet), B (general), C (group), 20 seats each. Seat `A-01` is bound to the physical ESP32 (`ESP32-A01`); the other 59 seats are simulated.
+Seed data: zones A (quiet), B (general), C (group), 20 seats each. Every seat has a simulated sensor.
 
 Reset everything (deletes volumes): `./scripts/dev.ps1 reset`.
 

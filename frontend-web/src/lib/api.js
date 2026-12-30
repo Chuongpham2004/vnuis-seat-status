@@ -96,6 +96,11 @@ export const api = {
   checkOut: (id) => request(`/reservations/${id}/check-out`, { method: 'POST' }),
   cancel: (id) => request(`/reservations/${id}/cancel`, { method: 'POST' }),
 
+  // waitlist: one open entry per student, null when not waiting
+  waitlist: () => request('/waitlist/me'),
+  joinWaitlist: (criteria) => request('/waitlist/me', { method: 'POST', body: criteria }),
+  leaveWaitlist: () => request('/waitlist/me', { method: 'DELETE' }),
+
   // face verification (YOLOv8-face + ArcFace via face-service)
   faceStatus: () => request('/face/me'),
   faceChallenge: () => request('/face/challenge', { method: 'POST' }),

@@ -2,9 +2,8 @@
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Edge / IoT"]
-        ESP[ESP32 + HC-SR04<br/>debounce + moving avg]
-        SIM[iot-simulator<br/>50-100 virtual seats]
+    subgraph Edge["IoT (simulated)"]
+        SIM[iot-simulator<br/>60 virtual seat sensors]
     end
 
     subgraph Infra
@@ -15,14 +14,13 @@ flowchart LR
 
     subgraph Backend
         BE[backend-core<br/>Spring Boot 3 / Java 25]
-        AI[ai-service<br/>FastAPI: XGBoost + Claude agent]
+        AI[ai-service<br/>FastAPI: LightGBM + Claude agent]
         FS[face-service<br/>FastAPI + ONNX Runtime:<br/>YOLOv8-face + ArcFace]
     end
 
     FE[frontend-web<br/>React + STOMP]
     LLM[[Claude API]]
 
-    ESP -- telemetry / LWT --> MQ
     SIM -- telemetry / LWT --> MQ
     MQ -- subscribe --> BE
     BE <-- hash, TTL timers, Redisson lock --> RD
@@ -72,6 +70,25 @@ stateDiagram-v2
 A seat whose sensor goes OFFLINE is treated as empty: OCCUPIED moves to AWAY immediately, and the away timer releases it unless the device comes back and detects the student. The same check runs at startup for devices that died while the backend was down.
 
 Redis expiry events are best-effort (they can fire late and are lost while the backend is down), so a reconciliation job in backend-core re-checks deadlines from PostgreSQL every 30 s.
+
+## Waitlist offers
+
+```mermaid
+stateDiagram-v2
+    [*] --> WAITING: join (no suitable free seat)
+    WAITING --> OFFERED: suitable seat released, held 120 s
+    OFFERED --> FULFILLED: student books it (face check)
+    OFFERED --> WAITING: missed (back of the queue) / walk-in or dead sensor (same place)
+    OFFERED --> EXPIRED: 2nd miss
+    WAITING --> EXPIRED: 4 h without a seat
+    WAITING --> CANCELLED: leaves or books another seat
+    OFFERED --> CANCELLED: leaves or books another seat
+```
+
+The offer is made while the releasing transition still holds the seat lock, so nobody can book in between. PostgreSQL
+picks the student with `FOR UPDATE SKIP LOCKED`: seats released at the same moment invite different students. A seat
+whose student checks out while still sitting is offered when the sensor sees them leave. The Redis key
+`timer:waitlist:offer:{entry_id}` ends the window; the reconciliation job covers lost events.
 
 ## Face verification before booking
 

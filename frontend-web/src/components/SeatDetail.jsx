@@ -4,17 +4,18 @@ import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { formatDateTime } from '../lib/format'
-import { SEAT_TYPE, seatStatusMeta } from '../lib/seatStatus'
+import { SEAT_TYPE, seatMeta } from '../lib/seatStatus'
+import { isOffered } from '../lib/seats'
 import { useFaceBooking } from '../hooks/useFaceBooking'
 import { useToast } from './Toasts'
 
-/** Side panel for the selected seat: details, booking, admin force-release. */
-export default function SeatDetail({ seat, activeReservation, onBooked, onClose }) {
+/** Side panel for the selected seat. `invited`: the seat is on offer to this student. */
+export default function SeatDetail({ seat, activeReservation, invited = false, onBooked, onClose }) {
   const { user, isAdmin, refreshUser } = useAuth()
   const { push } = useToast()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const meta = seatStatusMeta(seat.status)
+  const meta = seatMeta(seat)
 
   const booking = useFaceBooking({
     onBooked: (r) => {
@@ -76,6 +77,8 @@ export default function SeatDetail({ seat, activeReservation, onBooked, onClose 
         {user.bannedUntil ? `, bị khoá đến ${formatDateTime(user.bannedUntil)}` : ''}).
       </p>
     )
+  } else if (isOffered(seat) && !invited) {
+    action = <p className="text-sm secondary">Ghế đang được giữ cho một sinh viên trong hàng chờ.</p>
   } else if (seat.status === 'AVAILABLE') {
     action = (
       <button className="btn btn-primary w-full" onClick={book} disabled={busy || booking.busy}>
@@ -111,7 +114,7 @@ export default function SeatDetail({ seat, activeReservation, onBooked, onClose 
         <dd>{seat.hasPowerOutlet ? 'Có' : 'Không'}</dd>
         <dt className="secondary">Cảm biến</dt>
         <dd>
-          {seat.simulatedDevice ? 'Giả lập' : 'ESP32 thật'}, {seat.deviceOnline ? 'đang hoạt động' : 'mất kết nối'}
+          Mô phỏng, {seat.deviceOnline ? 'đang hoạt động' : 'mất kết nối'}
         </dd>
         {seat.lastDistanceCm != null && (
           <>
